@@ -110,6 +110,8 @@ com a cópia externa.
 
 ### Ensaio local pelo painel
 
+Veja o [resultado da migração assinada da v1.0.13 para a v1.1.0](release-validation/v1.1.0-signed.md).
+
 Com o destino já publicado como última estável, use o checkout da tag,
 as dependências de desenvolvimento do projeto e Chromium do Playwright.
 O diretório de origem contém os três artefatos assinados da versão anterior.

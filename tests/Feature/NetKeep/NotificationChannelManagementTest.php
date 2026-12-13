@@ -4,19 +4,160 @@ namespace Tests\Feature\NetKeep;
 
 use App\Enums\UserRole;
 use App\Jobs\SendAlert;
+use App\Jobs\SendChannelAlert;
 use App\Models\AuditEvent;
 use App\Models\NotificationChannel;
+use App\Models\NotificationDelivery;
 use App\Models\User;
 use App\Services\NotificationSender;
+use Illuminate\Console\Scheduling\Event;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class NotificationChannelManagementTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_scheduled_delivery_cleanup_preserves_the_retention_boundary(): void
+    {
+        $this->freezeSecond();
+        $channel = NotificationChannel::query()->create([
+            'type' => 'webhook', 'name' => 'Retention', 'enabled' => true,
+            'events' => ['change'], 'config' => ['url' => 'https://198.51.100.21/ok'],
+        ]);
+        foreach ([90, 91] as $days) {
+            NotificationDelivery::query()->create([
+                'notification_channel_id' => $channel->id,
+                'alert_id' => (string) Str::uuid(),
+                'event' => 'change',
+                'updated_at' => now()->subDays($days),
+            ]);
+        }
+
+        $event = collect($this->app->make(Schedule::class)->events())->first(
+            fn (Event $candidate): bool => $candidate->description === 'netkeep:prune-notification-deliveries',
+        );
+        $this->assertInstanceOf(Event::class, $event);
+        $event->run($this->app);
+
+        $this->assertSame(0, $event->exitCode);
+        $this->assertSame(now()->subDays(90)->toDateTimeString(), NotificationDelivery::query()->sole()->getRawOriginal('updated_at'));
+    }
+
+    public function test_failed_notification_channel_does_not_block_or_repeat_other_channels(): void
+    {
+        $failing = NotificationChannel::query()->create([
+            'type' => 'webhook', 'name' => 'Failing', 'enabled' => true,
+            'events' => ['change'], 'config' => ['url' => 'https://198.51.100.20/fail'],
+        ]);
+        $working = NotificationChannel::query()->create([
+            'type' => 'webhook', 'name' => 'Working', 'enabled' => true,
+            'events' => ['change'], 'config' => ['url' => 'https://198.51.100.21/ok'],
+        ]);
+        Queue::fake();
+        (new SendAlert('change', 'netkeep.notifications.test_message'))->handle();
+        Queue::assertPushed(SendChannelAlert::class, 2);
+        $jobs = Queue::pushed(SendChannelAlert::class);
+        $failingJob = $jobs->first(fn (SendChannelAlert $job): bool => $job->channelId === $failing->id);
+        $workingJob = $jobs->first(fn (SendChannelAlert $job): bool => $job->channelId === $working->id);
+        $this->assertNotNull($failingJob);
+        $this->assertNotNull($workingJob);
+        Http::swap(new Factory);
+        Http::fake([
+            '198.51.100.20/*' => Http::response([], 500),
+            '198.51.100.21/*' => Http::response([], 204),
+        ]);
+
+        $failures = 0;
+        foreach (range(1, 2) as $attempt) {
+            try {
+                $failingJob->handle(app(NotificationSender::class));
+                $this->fail('The failing channel must remain eligible for retry.');
+            } catch (\RuntimeException) {
+                $failures++;
+            }
+        }
+        $this->assertSame(2, $failures);
+        $workingJob->handle(app(NotificationSender::class));
+        Http::assertSentCount(5);
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://198.51.100.21/ok');
+    }
+
+    public function test_database_queue_continues_with_other_channels_after_delivery_failure(): void
+    {
+        config(['queue.default' => 'database']);
+        NotificationChannel::query()->create([
+            'type' => 'webhook', 'name' => 'Failing', 'enabled' => true,
+            'events' => ['change'], 'config' => ['url' => 'https://198.51.100.20/fail'],
+        ]);
+        NotificationChannel::query()->create([
+            'type' => 'webhook', 'name' => 'Working', 'enabled' => true,
+            'events' => ['change'], 'config' => ['url' => 'https://198.51.100.21/ok'],
+        ]);
+        Http::swap(new Factory);
+        Http::fake([
+            '198.51.100.20/*' => Http::response([], 500),
+            '198.51.100.21/*' => Http::response([], 204),
+        ]);
+
+        (new SendAlert('change', 'netkeep.notifications.test_message'))->handle();
+        $this->assertDatabaseCount('jobs', 2);
+        $this->mockArtisan('queue:work', ['--queue' => 'notifications', '--once' => true, '--sleep' => 0])->assertExitCode(0);
+        $this->mockArtisan('queue:work', ['--queue' => 'notifications', '--once' => true, '--sleep' => 0])->assertExitCode(0);
+
+        Http::assertSentCount(3);
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://198.51.100.21/ok');
+        $this->assertDatabaseCount('jobs', 1);
+    }
+
+    public function test_queued_channel_delivery_respects_a_subsequent_pause(): void
+    {
+        $channel = NotificationChannel::query()->create([
+            'type' => 'webhook', 'name' => 'Paused after queueing', 'enabled' => true,
+            'events' => ['change'], 'config' => ['url' => 'https://198.51.100.21/ok'],
+        ]);
+        $job = new SendChannelAlert($channel->id, 'change', 'netkeep.notifications.test_message');
+        $channel->update(['enabled' => false]);
+        Http::fake();
+
+        $job->handle(app(NotificationSender::class));
+
+        Http::assertNothingSent();
+    }
+
+    public function test_synchronous_queue_attempts_other_channels_after_a_failure(): void
+    {
+        config(['queue.default' => 'sync']);
+        NotificationChannel::query()->create([
+            'type' => 'webhook', 'name' => 'Failing', 'enabled' => true,
+            'events' => ['change'], 'config' => ['url' => 'https://198.51.100.20/fail'],
+        ]);
+        NotificationChannel::query()->create([
+            'type' => 'webhook', 'name' => 'Working', 'enabled' => true,
+            'events' => ['change'], 'config' => ['url' => 'https://198.51.100.21/ok'],
+        ]);
+        Http::swap(new Factory);
+        Http::fake([
+            '198.51.100.20/*' => Http::response([], 500),
+            '198.51.100.21/*' => Http::response([], 204),
+        ]);
+
+        try {
+            (new SendAlert('change', 'netkeep.notifications.test_message'))->handle();
+            $this->fail('A channel failure must be reported.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('notification_dispatch_failed', $exception->getMessage());
+        }
+        Http::assertSentCount(3);
+        Http::assertSent(fn (Request $request): bool => $request->url() === 'https://198.51.100.21/ok');
+    }
 
     public function test_webhook_channel_keeps_only_its_allowed_configuration(): void
     {
@@ -304,8 +445,7 @@ class NotificationChannelManagementTest extends TestCase
         ]);
         Http::fake(['*' => Http::response([], 204)]);
 
-        (new SendAlert('change', 'netkeep.notifications.test_message'))
-            ->handle(app(NotificationSender::class));
+        (new SendAlert('change', 'netkeep.notifications.test_message'))->handle();
 
         Http::assertSentCount(1);
         Http::assertSent(fn (Request $request): bool => $request->url() === 'https://198.51.100.21/active');

@@ -13,6 +13,7 @@ import {
     Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { coverageFilters } from '@/components/collection-coverage';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -35,9 +36,9 @@ type Device = {
     id: number;
     name: string;
     hostname: string | null;
-    ip_address: string;
-    port: number;
-    transport: string;
+    ip_address?: string;
+    port?: number;
+    transport?: string;
     oxidized_model: string;
     status: string;
     enabled: boolean;
@@ -83,7 +84,7 @@ export default function DevicesIndex({
     canApprove,
 }: {
     devices: Paginator<Device>;
-    filters: { search: string };
+    filters: { search: string; coverage: string; site: string };
     options: {
         groups: Option[];
         sites: Option[];
@@ -174,7 +175,8 @@ export default function DevicesIndex({
                     <Card className="gap-0 overflow-hidden py-0">
                         <CardHeader className="border-b py-4">
                             <form
-                                className="relative max-w-md"
+                                key={JSON.stringify(filters)}
+                                className="flex flex-wrap items-center gap-2"
                                 onSubmit={(event) => {
                                     event.preventDefault();
                                     const form = new FormData(
@@ -182,20 +184,84 @@ export default function DevicesIndex({
                                     );
                                     router.get(
                                         '/devices',
-                                        { search: form.get('search') },
+                                        {
+                                            search: form.get('search'),
+                                            coverage: form.get('coverage'),
+                                            site: form.get('site'),
+                                        },
                                         { preserveState: true },
                                     );
                                 }}
                             >
-                                <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
-                                <Input
-                                    name="search"
-                                    defaultValue={filters.search}
-                                    className="pl-9"
-                                    placeholder={t(
-                                        'devices.search_placeholder',
+                                <div className="relative min-w-40 flex-1">
+                                    <Search className="absolute top-2.5 left-3 size-4 text-muted-foreground" />
+                                    <Input
+                                        name="search"
+                                        defaultValue={filters.search}
+                                        className="pl-9"
+                                        aria-label={
+                                            canManage
+                                                ? t(
+                                                      'devices.search_placeholder',
+                                                  )
+                                                : t('coverage.search_name')
+                                        }
+                                        placeholder={
+                                            canManage
+                                                ? t(
+                                                      'devices.search_placeholder',
+                                                  )
+                                                : t('coverage.search_name')
+                                        }
+                                    />
+                                </div>
+                                <select
+                                    name="site"
+                                    defaultValue={filters.site}
+                                    aria-label={t('devices.site')}
+                                    className="h-9 max-w-full rounded-md border bg-background px-2 text-sm"
+                                >
+                                    <option value="">
+                                        {t('coverage.all_sites')}
+                                    </option>
+                                    <option value="none">
+                                        {t('dashboard.no_site')}
+                                    </option>
+                                    {options.sites.map((site) => (
+                                        <option key={site.id} value={site.id}>
+                                            {site.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <select
+                                    name="coverage"
+                                    defaultValue={filters.coverage}
+                                    aria-label={t('coverage.title')}
+                                    className="h-9 max-w-full rounded-md border bg-background px-2 text-sm"
+                                >
+                                    <option value="">
+                                        {t('coverage.all')}
+                                    </option>
+                                    {Object.entries(coverageFilters).map(
+                                        ([key, label]) => (
+                                            <option key={key} value={key}>
+                                                {t(label)}
+                                            </option>
+                                        ),
                                     )}
-                                />
+                                </select>
+                                <Button type="submit" variant="outline">
+                                    {t('collections.apply_filters')}
+                                </Button>
+                                {(filters.search ||
+                                    filters.site ||
+                                    filters.coverage) && (
+                                    <Button asChild variant="ghost">
+                                        <Link href="/devices">
+                                            {t('coverage.clear')}
+                                        </Link>
+                                    </Button>
+                                )}
                             </form>
                         </CardHeader>
                         <CardContent className="px-0">
@@ -210,9 +276,14 @@ export default function DevicesIndex({
                                     </p>
                                 </div>
                             ) : (
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-sm">
-                                        <thead className="bg-muted/40 text-left text-xs text-muted-foreground uppercase">
+                                <div
+                                    className="overflow-x-auto"
+                                    role="region"
+                                    aria-label={t('devices.title')}
+                                    tabIndex={0}
+                                >
+                                    <table className="block w-full text-sm 2xl:table">
+                                        <thead className="hidden bg-muted/40 text-left text-xs text-muted-foreground uppercase 2xl:table-header-group">
                                             <tr>
                                                 <th className="px-5 py-3 font-medium">
                                                     {t('devices.device')}
@@ -231,33 +302,53 @@ export default function DevicesIndex({
                                                 </th>
                                             </tr>
                                         </thead>
-                                        <tbody className="divide-y">
+                                        <tbody className="block divide-y 2xl:table-row-group">
                                             {devices.data.map((device) => (
                                                 <tr
                                                     key={device.id}
-                                                    className="hover:bg-muted/30"
+                                                    className="block px-4 py-3 hover:bg-muted/30 2xl:table-row 2xl:p-0"
                                                 >
-                                                    <td className="px-5 py-4">
+                                                    <td className="block py-2 2xl:table-cell 2xl:px-5 2xl:py-4">
                                                         <p className="font-medium">
                                                             {device.name}
                                                         </p>
-                                                        <p className="text-xs text-muted-foreground">
-                                                            {device.ip_address}:
-                                                            {device.port} ·{' '}
-                                                            {device.transport}
-                                                        </p>
+                                                        {device.ip_address && (
+                                                            <p className="text-xs text-muted-foreground">
+                                                                {
+                                                                    device.ip_address
+                                                                }
+                                                                :{device.port} ·{' '}
+                                                                {
+                                                                    device.transport
+                                                                }
+                                                            </p>
+                                                        )}
                                                     </td>
-                                                    <td className="px-5 py-4 font-mono text-xs">
+                                                    <td className="block py-1 font-mono text-xs 2xl:table-cell 2xl:px-5 2xl:py-4">
+                                                        <span className="mr-2 font-sans text-muted-foreground 2xl:hidden">
+                                                            {t('devices.model')}
+                                                            :
+                                                        </span>
                                                         {device.oxidized_model}
                                                     </td>
-                                                    <td className="px-5 py-4 text-muted-foreground">
+                                                    <td className="block py-1 text-muted-foreground 2xl:table-cell 2xl:px-5 2xl:py-4">
+                                                        <span className="mr-2 2xl:hidden">
+                                                            {t(
+                                                                'devices.group_site',
+                                                            )}
+                                                            :
+                                                        </span>
                                                         {device.group?.name ??
                                                             'default'}{' '}
                                                         ·{' '}
                                                         {device.site?.name ??
                                                             '—'}
                                                     </td>
-                                                    <td className="px-5 py-4">
+                                                    <td className="block py-2 2xl:table-cell 2xl:px-5 2xl:py-4">
+                                                        <span className="sr-only 2xl:hidden">
+                                                            {t('devices.state')}
+                                                            :
+                                                        </span>
                                                         <Badge
                                                             variant="outline"
                                                             className={
@@ -285,8 +376,14 @@ export default function DevicesIndex({
                                                             )}
                                                         </Badge>
                                                     </td>
-                                                    <td className="px-5 py-4">
-                                                        <div className="flex justify-end gap-1">
+                                                    <td className="block py-2 2xl:table-cell 2xl:px-5 2xl:py-4">
+                                                        <span className="sr-only 2xl:hidden">
+                                                            {t(
+                                                                'common.actions',
+                                                            )}
+                                                            :
+                                                        </span>
+                                                        <div className="flex flex-wrap justify-start gap-1 2xl:justify-end">
                                                             <Button
                                                                 asChild
                                                                 variant="ghost"
@@ -456,34 +553,48 @@ export default function DevicesIndex({
                                         })}
                                     </span>
                                     <div className="flex gap-2">
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={!devices.prev_page_url}
-                                        >
-                                            <Link
-                                                href={
-                                                    devices.prev_page_url ?? '#'
-                                                }
+                                        {devices.prev_page_url ? (
+                                            <Button
+                                                asChild
+                                                variant="outline"
+                                                size="sm"
+                                            >
+                                                <Link
+                                                    href={devices.prev_page_url}
+                                                >
+                                                    {t('common.previous')}
+                                                </Link>
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                disabled
                                             >
                                                 {t('common.previous')}
-                                            </Link>
-                                        </Button>
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={!devices.next_page_url}
-                                        >
-                                            <Link
-                                                href={
-                                                    devices.next_page_url ?? '#'
-                                                }
+                                            </Button>
+                                        )}
+                                        {devices.next_page_url ? (
+                                            <Button
+                                                asChild
+                                                variant="outline"
+                                                size="sm"
+                                            >
+                                                <Link
+                                                    href={devices.next_page_url}
+                                                >
+                                                    {t('common.next')}
+                                                </Link>
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                disabled
                                             >
                                                 {t('common.next')}
-                                            </Link>
-                                        </Button>
+                                            </Button>
+                                        )}
                                     </div>
                                 </div>
                             )}

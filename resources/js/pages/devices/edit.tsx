@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/i18n';
+import { PanosLabProbe } from './panos-lab-probe';
 
 type Option = { id: number; name: string };
 type DeviceTab = 'configuration' | 'collections';
@@ -50,6 +51,8 @@ export default function EditDevice({
     options,
     canManage,
     canApprove,
+    panosLabAvailable,
+    panosLabReady,
     initialTab,
 }: {
     device: Device;
@@ -65,6 +68,8 @@ export default function EditDevice({
     };
     canManage: boolean;
     canApprove: boolean;
+    panosLabAvailable: boolean;
+    panosLabReady: boolean;
     initialTab: DeviceTab;
 }) {
     const { t } = useI18n();
@@ -170,7 +175,7 @@ export default function EditDevice({
                                         <AlertTriangle className="size-4" />
                                         {t('devices.collection_risk_title')}
                                     </p>
-                                    <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                                    <p className="mt-1 text-sm leading-6 text-foreground/80">
                                         {t(
                                             'devices.collection_risk_description',
                                         )}
@@ -247,6 +252,13 @@ export default function EditDevice({
                                 )}
                             </CardContent>
                         </Card>
+                        {panosLabAvailable && canApprove && (
+                            <PanosLabProbe
+                                deviceId={device.id}
+                                address={device.ip_address}
+                                ready={panosLabReady}
+                            />
+                        )}
                         {!canManage ? (
                             <Card>
                                 <CardContent className="py-8 text-sm text-muted-foreground">

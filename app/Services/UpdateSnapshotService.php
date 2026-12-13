@@ -53,7 +53,10 @@ class UpdateSnapshotService
                 continue;
             }
             if (filled($archive->path)) {
-                File::delete(rtrim((string) config('netkeep.backup_path'), '/').'/'.$archive->path);
+                $path = rtrim((string) config('netkeep.backup_path'), '/').'/'.$archive->path;
+                if (is_file($path) && ! File::delete($path)) {
+                    throw new \RuntimeException('backup_retention_delete_failed');
+                }
             }
             $archive->delete();
         }

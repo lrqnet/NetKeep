@@ -52,7 +52,9 @@ class CaddyTlsConfigService
         }
 
         $dataRoot = rtrim((string) config('netkeep.caddy_data_path', '/data/caddy'), '/');
-        $certificate = "{$dataRoot}/certificates/local/{$host}/{$host}.crt";
+        // CertMagic replaces colons in IPv6 certificate storage keys.
+        $key = str_replace(':', '-', $host);
+        $certificate = "{$dataRoot}/certificates/local/{$key}/{$key}.crt";
         clearstatcache(true, $certificate);
 
         return is_file($certificate) && filesize($certificate) > 0;
@@ -66,6 +68,7 @@ class CaddyTlsConfigService
         }
 
         return "http://127.0.0.1:8081 {\n"
+            ."\tbind 127.0.0.1\n"
             ."\t@canonical query domain={$host}\n"
             ."\trespond @canonical 200\n"
             ."\trewrite * /internal/caddy/ask\n"

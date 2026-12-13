@@ -11,6 +11,7 @@ use App\Services\CollectionRunEventService;
 use App\Services\CollectionTraceCrypto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class OxidizedTraceController extends Controller
 {
@@ -27,16 +28,21 @@ class OxidizedTraceController extends Controller
             413,
         );
         $device = Device::query()->where('uuid', $deviceUuid)->firstOrFail();
+        $eventId = $request->header('X-NetKeep-Event-Id');
+        abort_if($eventId !== null && ! Str::isUuid($eventId), 422);
         $run = CollectionRun::query()
             ->where('device_id', $device->id)
             ->where('trigger', CollectionTrigger::Diagnostic)
             ->whereIn('status', [
-                CollectionRunStatus::Dispatched,
                 CollectionRunStatus::Running,
                 CollectionRunStatus::Succeeded,
                 CollectionRunStatus::Failed,
             ])
-            ->where('created_at', '>=', now()->subMinutes(10))
+            ->where('started_at', '>=', now()->subMinutes(10))
+            ->when($eventId !== null, fn ($query) => $query->whereHas('events', fn ($query) => $query
+                ->where('event_id', $eventId)
+                ->where('source', 'sandbox')
+                ->whereIn('code', ['failure', 'engine_succeeded'])))
             ->latest('id')
             ->firstOrFail();
         $stream = $request->getContent(true);
@@ -45,11 +51,13 @@ class OxidizedTraceController extends Controller
             $stream,
             filter_var($request->header('X-NetKeep-Truncated'), FILTER_VALIDATE_BOOL),
         );
-        $events->record($run, 'trace_stored', 'sandbox', context: [
-            'size' => $artifact->size,
-            'truncated' => $artifact->truncated,
-            'expires_at' => $artifact->expires_at->toIso8601String(),
-        ]);
+        if ($artifact->wasRecentlyCreated) {
+            $events->record($run, 'trace_stored', 'sandbox', context: [
+                'size' => $artifact->size,
+                'truncated' => $artifact->truncated,
+                'expires_at' => $artifact->expires_at->toIso8601String(),
+            ]);
+        }
 
         return response()->json([
             'accepted' => true,

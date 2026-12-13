@@ -3,8 +3,9 @@
 namespace App\Services;
 
 use App\Models\RestoreOperation;
+use Illuminate\Contracts\Foundation\MaintenanceMode;
 use Illuminate\Encryption\Encrypter;
-use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -38,9 +39,10 @@ class RestoreCoordinator
         ]);
         $work = $this->workPath($uuid);
         $stage = $work.'/stage';
-        File::ensureDirectoryExists($stage, 0700, true);
+        $database = null;
 
         try {
+            File::ensureDirectoryExists($stage, 0700, true);
             $extractor = new BackupV2Extractor(
                 $stage,
                 (int) config('netkeep.restore_max_expanded_size'),
@@ -54,7 +56,7 @@ class RestoreCoordinator
             );
             $hashes = $extractor->finish();
             $manifest = $this->validator->validate($stage, $hashes);
-            $database = $this->prepareDatabase($stage, $uuid);
+            $database = $this->prepareDatabase($stage, $uuid, $manifest['database']['chunks']);
             $this->writeState($uuid, [
                 'operation_uuid' => $uuid,
                 'status' => 'prepared',
@@ -72,6 +74,9 @@ class RestoreCoordinator
                 'rollback_path' => $work.'/previous',
             ]);
         } catch (\Throwable $exception) {
+            if ($database !== null) {
+                $this->dropDatabase($database);
+            }
             $operation->update([
                 'status' => 'failed',
                 'error_code' => 'restore_prepare_failed',
@@ -86,21 +91,32 @@ class RestoreCoordinator
 
     public function apply(string $uuid): void
     {
-        $state = $this->readState($uuid);
+        $this->exclusive($uuid, fn (array $state) => $this->applyPrepared($uuid, $state));
+    }
+
+    /** @param array<string, mixed> $state */
+    private function applyPrepared(string $uuid, array $state): void
+    {
         if (($state['status'] ?? null) !== 'prepared') {
             throw new RuntimeException('restore_not_prepared');
         }
-        $marker = $this->maintenanceMarker();
-        File::put($marker, $uuid, true);
-        Artisan::call('down', ['--retry' => 60]);
-        $this->waitForQuiescence();
 
         try {
+            $this->releaseMaintenance($uuid);
+            $this->drainAndPause($uuid);
             $state['status'] = 'applying';
             $this->writeState($uuid, $state);
+        } catch (\Throwable $exception) {
+            $this->releaseMaintenance($uuid);
+            throw $exception;
+        }
+
+        try {
             $state['previous_paths'] = $this->stageDirectories($state['stage'], $uuid);
             $this->writeState($uuid, $state);
             $this->backupCurrentSecrets($uuid);
+            $state['rollback_database'] = 'netkeep_previous_'.substr(str_replace('-', '', $uuid), 0, 16);
+            $this->writeState($uuid, $state);
             $rollbackDatabase = $this->swapDatabase(
                 $state['current_database'],
                 $state['temporary_database'],
@@ -112,8 +128,13 @@ class RestoreCoordinator
             $this->activateSecrets($state['stage']);
             $state['status'] = 'applied';
             $this->writeState($uuid, $state);
-            File::deleteDirectory((string) $state['stage']);
+            $this->removePath((string) $state['stage']);
         } catch (\Throwable $exception) {
+            if ($exception instanceof RuntimeException && $exception->getMessage() === 'restore_database_swap_recovery_failed') {
+                $state['status'] = 'recovery_required';
+                $this->writeState($uuid, $state);
+                throw $exception;
+            }
             $this->rollbackState($uuid, $state);
             throw $exception;
         }
@@ -121,45 +142,96 @@ class RestoreCoordinator
 
     public function rollback(string $uuid): void
     {
-        $state = $this->readState($uuid);
-        if (! in_array($state['status'] ?? null, ['applied', 'applying', 'failed'], true)) {
-            throw new RuntimeException('restore_cannot_rollback');
-        }
-        $this->rollbackState($uuid, $state);
+        $this->exclusive($uuid, function (array $state) use ($uuid): void {
+            if ($state['status'] === 'rolled_back') {
+                $this->releaseMaintenance($uuid);
+
+                return;
+            }
+            if (! in_array($state['status'], ['applied', 'applying', 'failed', 'recovery_required', 'rolling_back'], true)) {
+                throw new RuntimeException('restore_cannot_rollback');
+            }
+            $this->assertMaintenance($uuid);
+            $this->rollbackState($uuid, $state);
+        });
+    }
+
+    public function cancel(string $uuid): void
+    {
+        $this->exclusive($uuid, function (array $state) use ($uuid): void {
+            if (! in_array($state['status'], ['prepared', 'cancelling'], true)) {
+                throw new RuntimeException('restore_cannot_cancel');
+            }
+            $this->releaseMaintenance($uuid);
+            $database = 'netkeep_restore_'.substr(str_replace('-', '', $uuid), 0, 16);
+            $stage = $this->workPath($uuid).'/stage';
+            if (($state['temporary_database'] ?? null) !== $database || ($state['stage'] ?? null) !== $stage) {
+                throw new RuntimeException('restore_operation_invalid');
+            }
+            $state['status'] = 'cancelling';
+            $this->writeState($uuid, $state);
+            $this->dropDatabase($database);
+            $this->removePath($stage);
+            $this->finish($uuid, $state, 'cancelled');
+        });
     }
 
     public function finalize(string $uuid): void
     {
-        $state = $this->readState($uuid);
-        if (($state['status'] ?? null) !== 'applied') {
+        $this->exclusive($uuid, fn (array $state) => $this->finalizeApplied($uuid, $state));
+    }
+
+    /** @param array<string, mixed> $state */
+    private function finalizeApplied(string $uuid, array $state): void
+    {
+        if ($state['status'] === 'completed' && is_file($this->maintenanceMarker())) {
+            $this->releaseMaintenance($uuid);
+
+            return;
+        }
+        if (! in_array($state['status'], ['applied', 'finalizing'], true)) {
             throw new RuntimeException('restore_not_applied');
         }
-        try {
-            $this->assertCurrentHealth((string) $state['current_database']);
-        } catch (\Throwable $exception) {
-            $this->rollbackState($uuid, $state);
-            throw $exception;
+        $this->assertMaintenance($uuid);
+        if ($state['status'] === 'applied') {
+            try {
+                $this->assertCurrentHealth((string) $state['current_database']);
+            } catch (\Throwable $exception) {
+                $this->rollbackState($uuid, $state);
+                throw $exception;
+            }
+            // Once cleanup starts, rollback can no longer assume all originals exist.
+            $state['status'] = 'finalizing';
+            $this->writeState($uuid, $state);
         }
         if (filled($state['rollback_database'] ?? null)) {
             $this->dropDatabase((string) $state['rollback_database']);
         }
         foreach ((array) ($state['previous_paths'] ?? []) as $paths) {
             if (is_array($paths) && filled($paths['previous'] ?? null)) {
-                File::deleteDirectory((string) $paths['previous']);
+                $this->removePath((string) $paths['previous']);
+                if ($paths['mount'] ?? false) {
+                    $this->removePath((string) $paths['previous'].'.ready');
+                }
             }
         }
-        File::deleteDirectory($this->workPath($uuid).'/previous');
-        $state['status'] = 'completed';
-        $this->writeState($uuid, $state);
-        File::delete($this->maintenanceMarker());
-        Artisan::call('up');
-        RestoreOperation::query()->where('uuid', $uuid)->update([
-            'status' => 'completed',
-            'completed_at' => now(),
-        ]);
+        $this->removePath($this->workPath($uuid).'/previous');
+        $this->finish($uuid, $state, 'completed');
     }
 
-    private function prepareDatabase(string $stage, string $uuid): string
+    /** @param array<string, mixed> $state */
+    private function finish(string $uuid, array $state, string $status): void
+    {
+        RestoreOperation::query()->where('uuid', $uuid)->update([
+            'status' => $status,
+            'completed_at' => now(),
+        ]);
+        $state['status'] = $status;
+        $this->writeState($uuid, $state);
+        $this->releaseMaintenance($uuid);
+    }
+
+    private function prepareDatabase(string $stage, string $uuid, int $chunks): string
     {
         $suffix = substr(str_replace('-', '', $uuid), 0, 16);
         $database = 'netkeep_restore_'.$suffix;
@@ -169,15 +241,16 @@ class RestoreCoordinator
             'CREATE ROLE '.$this->identifier($role)." LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD '"
             .str_replace("'", "''", $password)."';",
         );
-        $this->adminSql(
-            'ALTER ROLE '.$this->identifier($role).' SET temp_file_limit = 4194304;',
-        );
-
+        $created = false;
         try {
+            $this->adminSql(
+                'ALTER ROLE '.$this->identifier($role).' SET temp_file_limit = 4194304;',
+            );
             $this->adminSql(
                 'CREATE DATABASE '.$this->identifier($database).' OWNER '.$this->identifier($role).';',
             );
-            $this->restoreDatabaseChunks($stage, $database, $role, $password);
+            $created = true;
+            $this->restoreDatabaseChunks($stage, $database, $role, $password, $chunks);
             $this->validateTemporaryDatabase($stage, $database, $role, $password);
             $reassign = $this->adminDatabaseProcess($database, [
                 '--command=REASSIGN OWNED BY '.$this->identifier($role).' TO '
@@ -190,7 +263,9 @@ class RestoreCoordinator
             );
             $this->adminSql('DROP ROLE '.$this->identifier($role).';');
         } catch (\Throwable $exception) {
-            $this->dropDatabase($database);
+            if ($created) {
+                $this->dropDatabase($database);
+            }
             $this->adminSql('DROP ROLE IF EXISTS '.$this->identifier($role).';');
             throw $exception;
         }
@@ -198,16 +273,23 @@ class RestoreCoordinator
         return $database;
     }
 
-    private function restoreDatabaseChunks(string $stage, string $database, string $role, string $password): void
-    {
+    private function restoreDatabaseChunks(
+        string $stage,
+        string $database,
+        string $role,
+        string $password,
+        int $chunks,
+    ): void {
         $command = [
             'psql',
             '--host='.config('database.connections.pgsql.host'),
             '--port='.config('database.connections.pgsql.port'),
             '--username='.$role,
             '--dbname='.$database,
+            '--no-psqlrc',
             '--set=ON_ERROR_STOP=1',
             '--single-transaction',
+            '--file=-',
         ];
         $descriptors = [
             0 => ['pipe', 'r'],
@@ -224,7 +306,8 @@ class RestoreCoordinator
             throw new RuntimeException('restore_database_process_failed');
         }
         try {
-            foreach (glob($stage.'/database/*.sqlpart') ?: [] as $chunkPath) {
+            for ($index = 1; $index <= $chunks; $index++) {
+                $chunkPath = $stage.'/'.sprintf('database/%08d.sqlpart', $index);
                 $input = fopen($chunkPath, 'rb');
                 if ($input === false) {
                     throw new RuntimeException('restore_database_chunk_unreadable');
@@ -307,23 +390,34 @@ class RestoreCoordinator
     /** @return array<string, array<string, mixed>> */
     private function stageDirectories(string $stage, string $uuid): array
     {
-        return [
-            'repository' => $this->stageMountContents(
+        $paths = [];
+        try {
+            $paths['repository'] = $this->stageMountContents(
                 $stage.'/repository',
                 (string) config('netkeep.oxidized.git_path'),
                 $uuid,
-            ),
-            'models' => $this->stageDirectory(
+            );
+            $paths['models'] = $this->stageDirectory(
                 $stage.'/model',
                 rtrim((string) config('netkeep.oxidized.config_path'), '/').'/model',
                 $uuid,
-            ),
-            'branding' => $this->stageDirectory(
+            );
+            $paths['branding'] = $this->stageDirectory(
                 $stage.'/branding',
                 storage_path('app/public/branding'),
                 $uuid,
-            ),
-        ];
+            );
+
+            return $paths;
+        } catch (\Throwable $exception) {
+            foreach ($paths as $item) {
+                File::deleteDirectory((string) $item['incoming']);
+                if ($item['mount']) {
+                    File::deleteDirectory((string) $item['previous']);
+                }
+            }
+            throw $exception;
+        }
     }
 
     /** @return array<string, mixed> */
@@ -333,8 +427,16 @@ class RestoreCoordinator
         $incoming = $destination.'/.netkeep-incoming-'.$uuid;
         $previous = $destination.'/.netkeep-previous-'.$uuid;
         File::ensureDirectoryExists($source, 0700, true);
-        File::copyDirectory($source, $incoming);
-        File::ensureDirectoryExists($previous, 0700, true);
+        try {
+            if (! File::copyDirectory($source, $incoming)) {
+                throw new RuntimeException('restore_directory_staging_failed');
+            }
+            File::ensureDirectoryExists($previous, 0700, true);
+        } catch (\Throwable $exception) {
+            File::deleteDirectory($incoming);
+            File::deleteDirectory($previous);
+            throw $exception;
+        }
 
         return compact('source', 'destination', 'incoming', 'previous') + ['mount' => true];
     }
@@ -347,7 +449,14 @@ class RestoreCoordinator
         $incoming = $destination.'.netkeep-incoming-'.$uuid;
         $previous = $destination.'.netkeep-previous-'.$uuid;
         $hadDestination = is_dir($destination);
-        File::copyDirectory($source, $incoming);
+        try {
+            if (! File::copyDirectory($source, $incoming)) {
+                throw new RuntimeException('restore_directory_staging_failed');
+            }
+        } catch (\Throwable $exception) {
+            File::deleteDirectory($incoming);
+            throw $exception;
+        }
 
         return compact('source', 'destination', 'incoming', 'previous', 'hadDestination') + ['mount' => false];
     }
@@ -356,6 +465,8 @@ class RestoreCoordinator
     private function activateDirectories(array $paths): void
     {
         foreach ($paths as $name => $item) {
+            $uid = $name === 'branding' ? 20000 : 30000;
+            $this->setOwnership($item['incoming'], $uid, $uid);
             if ($item['mount']) {
                 $this->activateMountContents($item);
             } else {
@@ -366,9 +477,6 @@ class RestoreCoordinator
                     throw new RuntimeException('restore_directory_swap_failed');
                 }
             }
-            $uid = $name === 'branding' ? 20000 : 30000;
-            $gid = $name === 'branding' ? 20000 : 30000;
-            $this->setOwnership($item['destination'], $uid, $gid);
         }
     }
 
@@ -386,6 +494,7 @@ class RestoreCoordinator
                 throw new RuntimeException('restore_directory_swap_failed');
             }
         }
+        $this->atomicWrite($item['previous'].'.ready', $this->treeDigest($item['previous']), 0600, null);
         foreach (new \FilesystemIterator($item['incoming'], \FilesystemIterator::SKIP_DOTS) as $entry) {
             if (! $entry instanceof \SplFileInfo) {
                 continue;
@@ -394,24 +503,36 @@ class RestoreCoordinator
                 throw new RuntimeException('restore_directory_swap_failed');
             }
         }
-        File::deleteDirectory($item['incoming']);
+        $this->removePath($item['incoming']);
     }
 
     private function backupCurrentSecrets(string $uuid): void
     {
+        $sources = [
+            'app_key' => '/run/netkeep-secrets/app_key',
+            'passkey_secret' => '/run/netkeep-secrets/passkey_secret',
+            'oxidized_token' => '/run/netkeep-secrets/oxidized_token',
+            'app.env' => '/run/netkeep-secrets/app.env',
+            'oxidized_config' => rtrim((string) config('netkeep.oxidized.config_path'), '/').'/config',
+            'sandbox_config' => rtrim((string) config('netkeep.sandbox.config_path'), '/').'/config',
+        ];
+        foreach ($sources as $source) {
+            if (! is_file($source) || ! is_readable($source)) {
+                throw new RuntimeException('restore_secret_backup_unavailable');
+            }
+        }
         $target = $this->workPath($uuid).'/previous/secrets';
         File::ensureDirectoryExists($target, 0700, true);
-        foreach (['app_key', 'passkey_secret', 'oxidized_token', 'app.env'] as $name) {
-            File::copy('/run/netkeep-secrets/'.$name, $target.'/'.$name);
+        try {
+            foreach ($sources as $name => $source) {
+                if (! File::copy($source, $target.'/'.$name)) {
+                    throw new RuntimeException('restore_secret_backup_unavailable');
+                }
+            }
+        } catch (\Throwable $exception) {
+            File::deleteDirectory($target);
+            throw $exception;
         }
-        File::copy(
-            rtrim((string) config('netkeep.oxidized.config_path'), '/').'/config',
-            $target.'/oxidized_config',
-        );
-        File::copy(
-            rtrim((string) config('netkeep.sandbox.config_path'), '/').'/config',
-            $target.'/sandbox_config',
-        );
     }
 
     private function activateSecrets(string $stage): void
@@ -449,14 +570,38 @@ class RestoreCoordinator
     {
         $rollback = 'netkeep_previous_'.substr(str_replace('-', '', $uuid), 0, 16);
         DB::disconnect();
-        $this->blockConnections([$current, $temporary]);
-        $this->adminSql(
-            'ALTER DATABASE '.$this->identifier($current).' RENAME TO '.$this->identifier($rollback).';',
-        );
-        $this->adminSql(
-            'ALTER DATABASE '.$this->identifier($temporary).' RENAME TO '.$this->identifier($current).';',
-        );
-        $this->allowConnections($current);
+        $originalRenamed = false;
+        $replacementRenamed = false;
+        try {
+            $this->blockConnections([$current, $temporary]);
+            $this->adminSql(
+                'ALTER DATABASE '.$this->identifier($current).' RENAME TO '.$this->identifier($rollback).';',
+            );
+            $originalRenamed = true;
+            $this->adminSql(
+                'ALTER DATABASE '.$this->identifier($temporary).' RENAME TO '.$this->identifier($current).';',
+            );
+            $replacementRenamed = true;
+            $this->allowConnections($current);
+        } catch (\Throwable $exception) {
+            try {
+                if ($replacementRenamed) {
+                    $this->blockConnections([$current]);
+                    $this->adminSql(
+                        'ALTER DATABASE '.$this->identifier($current).' RENAME TO '.$this->identifier($temporary).';',
+                    );
+                }
+                if ($originalRenamed) {
+                    $this->adminSql(
+                        'ALTER DATABASE '.$this->identifier($rollback).' RENAME TO '.$this->identifier($current).';',
+                    );
+                }
+                $this->allowConnections($current);
+            } catch (\Throwable $recoveryException) {
+                throw new RuntimeException('restore_database_swap_recovery_failed', previous: $recoveryException);
+            }
+            throw $exception;
+        }
 
         return $rollback;
     }
@@ -464,38 +609,74 @@ class RestoreCoordinator
     /** @param array<string, mixed> $state */
     private function rollbackState(string $uuid, array $state): void
     {
-        try {
-            $rollback = (string) ($state['rollback_database'] ?? '');
-            if ($rollback !== '') {
-                $failed = 'netkeep_failed_'.substr(str_replace('-', '', $uuid), 0, 16);
-                DB::disconnect();
-                $this->blockConnections([(string) $state['current_database'], $rollback]);
+        $state['status'] = 'rolling_back';
+        $this->writeState($uuid, $state);
+        $this->restoreDatabase($uuid, $state);
+        $this->restoreDirectories((array) ($state['previous_paths'] ?? []));
+        if (filled($state['rollback_database'] ?? null)) {
+            $this->restoreSecrets($uuid);
+        }
+        if (filled($state['stage'] ?? null)) {
+            $this->removePath((string) $state['stage']);
+        }
+        $this->finish($uuid, $state, 'rolled_back');
+    }
+
+    /** @param array<string, mixed> $state */
+    private function restoreDatabase(string $uuid, array $state): void
+    {
+        $rollback = (string) ($state['rollback_database'] ?? '');
+        $temporary = (string) ($state['temporary_database'] ?? '');
+        $current = (string) $state['current_database'];
+        if ($rollback !== '' && $rollback !== 'netkeep_previous_'.substr(str_replace('-', '', $uuid), 0, 16)) {
+            throw new RuntimeException('restore_operation_invalid');
+        }
+        if ($temporary !== '' && $temporary !== 'netkeep_restore_'.substr(str_replace('-', '', $uuid), 0, 16)) {
+            throw new RuntimeException('restore_operation_invalid');
+        }
+        $rollbackExists = $rollback !== '' && $this->databaseExists($rollback);
+        $temporaryExists = $temporary !== '' && $this->databaseExists($temporary);
+        $currentExists = $this->databaseExists($current);
+        if ($rollbackExists && $temporaryExists && $currentExists) {
+            throw new RuntimeException('restore_database_state_ambiguous');
+        }
+        if ($rollbackExists) {
+            $failed = 'netkeep_failed_'.substr(str_replace('-', '', $uuid), 0, 16);
+            DB::disconnect();
+            $this->blockConnections($currentExists ? [$current, $rollback] : [$rollback]);
+            if ($currentExists) {
                 $this->adminSql(
-                    'ALTER DATABASE '.$this->identifier($state['current_database']).' RENAME TO '
+                    'ALTER DATABASE '.$this->identifier($current).' RENAME TO '
                     .$this->identifier($failed).';',
                 );
-                $this->adminSql(
-                    'ALTER DATABASE '.$this->identifier($rollback).' RENAME TO '
-                    .$this->identifier($state['current_database']).';',
-                );
-                $this->allowConnections((string) $state['current_database']);
+            }
+            $this->adminSql(
+                'ALTER DATABASE '.$this->identifier($rollback).' RENAME TO '
+                .$this->identifier($current).';',
+            );
+            $this->allowConnections($current);
+            if ($currentExists) {
                 $this->dropDatabase($failed);
             }
-            $this->restoreDirectories((array) ($state['previous_paths'] ?? []));
-            $this->restoreSecrets($uuid);
-            $state['status'] = 'rolled_back';
-            $this->writeState($uuid, $state);
-            if (filled($state['stage'] ?? null)) {
-                File::deleteDirectory((string) $state['stage']);
-            }
-            RestoreOperation::query()->where('uuid', $uuid)->update([
-                'status' => 'rolled_back',
-                'completed_at' => now(),
-            ]);
-        } finally {
-            File::delete($this->maintenanceMarker());
-            Artisan::call('up');
+        } elseif ($currentExists) {
+            $this->allowConnections($current);
+        } else {
+            throw new RuntimeException('restore_database_state_ambiguous');
         }
+        if ($temporaryExists) {
+            $this->dropDatabase($temporary);
+        }
+    }
+
+    private function databaseExists(string $database): bool
+    {
+        $process = $this->adminDatabaseProcess('postgres', [
+            '--tuples-only',
+            '--command=SELECT 1 FROM pg_database WHERE datname = \''.str_replace("'", "''", $database).'\';',
+        ]);
+        $process->mustRun();
+
+        return trim($process->getOutput()) === '1';
     }
 
     /** @param array<string, array<string, mixed>> $paths */
@@ -503,41 +684,124 @@ class RestoreCoordinator
     {
         foreach ($paths as $item) {
             if ($item['mount']) {
-                if (! is_dir((string) ($item['previous'] ?? ''))) {
-                    continue;
-                }
-                foreach (new \FilesystemIterator($item['destination'], \FilesystemIterator::SKIP_DOTS) as $entry) {
-                    if (! $entry instanceof \SplFileInfo) {
-                        continue;
-                    }
-                    if ($entry->getPathname() === $item['previous']) {
-                        continue;
-                    }
-                    $entry->isDir()
-                        ? File::deleteDirectory($entry->getPathname())
-                        : File::delete($entry->getPathname());
-                }
-                foreach (new \FilesystemIterator($item['previous'], \FilesystemIterator::SKIP_DOTS) as $entry) {
-                    if (! $entry instanceof \SplFileInfo) {
-                        continue;
-                    }
-                    rename($entry->getPathname(), $item['destination'].'/'.$entry->getFilename());
-                }
-                File::deleteDirectory($item['previous']);
+                $this->restoreMountContents($item);
             } else {
-                File::deleteDirectory($item['destination']);
-                if (($item['hadDestination'] ?? false) && is_dir($item['previous'])) {
-                    rename($item['previous'], $item['destination']);
+                if (is_dir($item['previous'])) {
+                    $this->removePath($item['destination']);
+                    $this->moveForRollback($item['previous'], $item['destination']);
+                } elseif (! ($item['hadDestination'] ?? false) && ! is_dir($item['incoming'])) {
+                    $this->removePath($item['destination']);
+                }
+                $this->removePath($item['incoming']);
+            }
+        }
+    }
+
+    /** @param array<string, mixed> $item */
+    private function restoreMountContents(array $item): void
+    {
+        $previous = $item['previous'];
+        $destination = $item['destination'];
+        $ready = $previous.'.ready';
+        $restoring = $previous.'.restoring';
+        $displaced = $previous.'.displaced';
+        $reserved = [$previous, $item['incoming'], $ready, $restoring, $displaced];
+
+        if (is_file($ready)) {
+            if (! is_dir($previous) || is_file($restoring)) {
+                throw new RuntimeException('restore_directory_state_ambiguous');
+            }
+            File::ensureDirectoryExists($displaced, 0700, true);
+            foreach (new \FilesystemIterator($destination) as $entry) {
+                if ($entry instanceof \SplFileInfo && ! in_array($entry->getPathname(), $reserved, true)) {
+                    $this->moveForRollback($entry->getPathname(), $displaced.'/'.$entry->getFilename());
+                }
+            }
+            // A retry after this atomic transition must never clear the destination again.
+            $this->moveForRollback($ready, $restoring);
+        }
+
+        if (is_dir($previous)) {
+            foreach (new \FilesystemIterator($previous) as $entry) {
+                if ($entry instanceof \SplFileInfo) {
+                    $this->moveForRollback($entry->getPathname(), $destination.'/'.$entry->getFilename());
                 }
             }
         }
+        if (is_file($restoring)) {
+            $digest = File::get($restoring);
+            // Older markers lack a digest. Keep displaced files for manual recovery.
+            if ($digest !== 'ready') {
+                if (! hash_equals($digest, $this->treeDigest($destination, $reserved))) {
+                    throw new RuntimeException('restore_directory_checksum_mismatch');
+                }
+                $this->removePath($displaced);
+            }
+        }
+        $this->removePath($item['incoming']);
+        if (is_dir($previous) && ! rmdir($previous)) {
+            throw new RuntimeException('restore_directory_rollback_failed');
+        }
+        $this->removePath($restoring);
+    }
+
+    private function moveForRollback(string $from, string $to): void
+    {
+        if (file_exists($to) || is_link($to) || ! File::move($from, $to)) {
+            throw new RuntimeException('restore_directory_rollback_failed');
+        }
+    }
+
+    private function removePath(string $path): void
+    {
+        if (is_link($path) || is_file($path)) {
+            File::delete($path);
+        } elseif (is_dir($path)) {
+            File::deleteDirectory($path);
+        }
+        clearstatcache(true, $path);
+        if (file_exists($path) || is_link($path)) {
+            throw new RuntimeException('restore_cleanup_failed');
+        }
+    }
+
+    /** @param list<string> $excluded */
+    private function treeDigest(string $directory, array $excluded = []): string
+    {
+        $names = scandir($directory);
+        if ($names === false) {
+            throw new RuntimeException('restore_directory_unreadable');
+        }
+        $hash = hash_init('sha256');
+        foreach ($names as $name) {
+            $path = $directory.'/'.$name;
+            if ($name === '.' || $name === '..' || in_array($path, $excluded, true)) {
+                continue;
+            }
+            if (is_link($path)) {
+                $type = 'link';
+                $digest = readlink($path);
+            } elseif (is_dir($path)) {
+                $type = 'dir';
+                $digest = $this->treeDigest($path);
+            } else {
+                $type = 'file';
+                $digest = is_file($path) ? hash_file('sha256', $path) : false;
+            }
+            if ($digest === false) {
+                throw new RuntimeException('restore_directory_unreadable');
+            }
+            hash_update($hash, $type."\0".$name."\0".$digest."\0");
+        }
+
+        return hash_final($hash);
     }
 
     private function restoreSecrets(string $uuid): void
     {
         $source = $this->workPath($uuid).'/previous/secrets';
         if (! is_dir($source)) {
-            return;
+            throw new RuntimeException('restore_secret_backup_unavailable');
         }
         foreach (['app_key', 'passkey_secret', 'oxidized_token', 'app.env'] as $name) {
             $this->atomicWrite('/run/netkeep-secrets/'.$name, File::get($source.'/'.$name), 0640);
@@ -575,21 +839,98 @@ class RestoreCoordinator
         }
     }
 
-    private function waitForQuiescence(): void
+    /** @param \Closure(array<string, mixed>): void $action */
+    private function exclusive(string $uuid, \Closure $action): void
     {
-        $deadline = time() + 300;
+        // This lock must survive swapping the database that backs the cache.
+        $directory = dirname($this->workPath($uuid));
+        if (! is_dir($directory)) {
+            throw new RuntimeException('restore_state_missing');
+        }
+        $lock = fopen($directory.'/.restore.lock', 'c');
+        if ($lock === false) {
+            throw new RuntimeException('restore_lock_failed');
+        }
+        try {
+            if (! flock($lock, LOCK_EX | LOCK_NB)) {
+                throw new RuntimeException('restore_in_progress');
+            }
+            foreach ([$this->maintenanceMarker(), $this->drainMarker()] as $marker) {
+                if (is_file($marker) && File::get($marker) !== $uuid) {
+                    throw new RuntimeException('restore_in_progress');
+                }
+            }
+            $action($this->readState($uuid));
+        } finally {
+            fclose($lock);
+        }
+    }
+
+    private function drainAndPause(string $uuid): void
+    {
+        $maintenance = app(MaintenanceMode::class);
+        if ($maintenance->active()) {
+            throw new RuntimeException('restore_maintenance_already_active');
+        }
+        $this->atomicWrite($this->drainMarker(), $uuid, 0600, null);
+        $deadline = hrtime(true) + 1_000_000_000 * (int) config('netkeep.restore_quiescence_timeout', 300);
         do {
-            $activeCollections = DB::table('collection_runs')
-                ->whereIn('status', ['dispatched', 'running'])
-                ->count();
-            $reservedJobs = DB::table('jobs')->whereNotNull('reserved_at')->count();
-            if ($activeCollections === 0 && $reservedJobs === 0) {
+            if (! is_file($this->maintenanceMarker())) {
+                Cache::lock('netkeep:collection-orchestrator', 55)->get(function () use ($maintenance, $uuid): void {
+                    if (! $this->isQuiescent()) {
+                        return;
+                    }
+                    if ($maintenance->active()) {
+                        throw new RuntimeException('restore_maintenance_already_active');
+                    }
+                    $this->atomicWrite($this->maintenanceMarker(), $uuid, 0600, null);
+                    $maintenance->activate(['status' => 503, 'retry' => 60, 'netkeep_restore' => $uuid]);
+                    $this->assertMaintenance($uuid);
+                });
+            }
+            if (is_file($this->maintenanceMarker()) && $this->isQuiescent()) {
+                $this->assertMaintenance($uuid);
+
                 return;
             }
+            if (hrtime(true) >= $deadline) {
+                throw new RuntimeException('restore_quiescence_timeout');
+            }
             sleep(1);
-        } while (time() < $deadline);
+        } while (true);
+    }
 
-        throw new RuntimeException('restore_quiescence_timeout');
+    private function isQuiescent(): bool
+    {
+        return ! DB::table('collection_runs')->whereIn('status', ['dispatched', 'running'])->exists()
+            && ! DB::table('jobs')->whereNotNull('reserved_at')->exists()
+            && Cache::lock(InventorySynchronizer::LOCK_NAME, 30)->get(static fn (): bool => true) === true;
+    }
+
+    private function assertMaintenance(string $uuid): void
+    {
+        $maintenance = app(MaintenanceMode::class);
+        if (! is_file($this->maintenanceMarker()) || File::get($this->maintenanceMarker()) !== $uuid
+            || ! $maintenance->active() || ($maintenance->data()['netkeep_restore'] ?? null) !== $uuid) {
+            throw new RuntimeException('restore_maintenance_not_owned');
+        }
+    }
+
+    private function releaseMaintenance(string $uuid): void
+    {
+        $maintenance = app(MaintenanceMode::class);
+        if ($maintenance->active() && ($maintenance->data()['netkeep_restore'] ?? null) === $uuid) {
+            $maintenance->deactivate();
+            if ($maintenance->active()) {
+                throw new RuntimeException('restore_maintenance_release_failed');
+            }
+        }
+
+        foreach ([$this->drainMarker(), $this->maintenanceMarker()] as $marker) {
+            if (is_file($marker) && File::get($marker) === $uuid) {
+                $this->removePath($marker);
+            }
+        }
     }
 
     private function adminSql(string $sql): void
@@ -710,18 +1051,24 @@ class RestoreCoordinator
         }
     }
 
-    private function atomicWrite(string $target, string $content, int $mode, int $uid = 0): void
+    private function atomicWrite(string $target, string $content, int $mode, ?int $uid = 0): void
     {
         $temporary = $target.'.'.bin2hex(random_bytes(8)).'.partial';
-        if (File::put($temporary, $content, true) === false) {
+        $stream = fopen($temporary, 'xb');
+        if ($stream === false) {
             throw new RuntimeException('restore_atomic_write_failed');
         }
-        chmod($temporary, $mode);
-        chown($temporary, $uid);
-        chgrp($temporary, $uid === 30000 ? 30000 : 20000);
-        if (! rename($temporary, $target)) {
+        try {
+            if (! chmod($temporary, $mode)
+                || ($uid !== null && (! chown($temporary, $uid) || ! chgrp($temporary, $uid === 30000 ? 30000 : 20000)))
+                || fwrite($stream, $content) !== strlen($content)
+                || ! fsync($stream)
+                || ! rename($temporary, $target)) {
+                throw new RuntimeException('restore_atomic_write_failed');
+            }
+        } finally {
+            fclose($stream);
             File::delete($temporary);
-            throw new RuntimeException('restore_atomic_write_failed');
         }
     }
 
@@ -770,11 +1117,7 @@ class RestoreCoordinator
     private function writeState(string $uuid, array $state): void
     {
         File::ensureDirectoryExists($this->workPath($uuid), 0700, true);
-        $target = $this->statePath($uuid);
-        $temporary = $target.'.partial';
-        File::put($temporary, json_encode($state, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), true);
-        chmod($temporary, 0600);
-        rename($temporary, $target);
+        $this->atomicWrite($this->statePath($uuid), json_encode($state, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR), 0600, null);
     }
 
     /** @return array<string, mixed> */
@@ -785,7 +1128,7 @@ class RestoreCoordinator
             throw new RuntimeException('restore_state_missing');
         }
         $state = json_decode(File::get($path), true, flags: JSON_THROW_ON_ERROR);
-        if (! is_array($state) || ($state['operation_uuid'] ?? null) !== $uuid) {
+        if (! is_array($state) || ($state['operation_uuid'] ?? null) !== $uuid || ! is_string($state['status'] ?? null)) {
             throw new RuntimeException('restore_state_invalid');
         }
 
@@ -795,6 +1138,11 @@ class RestoreCoordinator
     private function maintenanceMarker(): string
     {
         return rtrim((string) config('netkeep.restore_inbox'), '/').'/.maintenance';
+    }
+
+    private function drainMarker(): string
+    {
+        return rtrim((string) config('netkeep.restore_inbox'), '/').'/.draining';
     }
 
     private function queryValue(PDO $pdo, string $sql): mixed

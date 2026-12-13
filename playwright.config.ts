@@ -1,7 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const baseURL =
-    process.env.NETKEEP_E2E_BASE_URL ?? 'https://127.0.0.1:18444';
+const baseURL = process.env.NETKEEP_E2E_BASE_URL ?? 'https://127.0.0.1:18444';
 const authFile = 'playwright/.auth/owner.json';
 const authenticated = {
     baseURL,
@@ -87,5 +86,18 @@ export default defineConfig({
                 ...authenticated,
             },
         },
+        ...(process.env.NETKEEP_E2E_RUNTIME === 'true'
+            ? [
+                  {
+                      name: 'update-runtime',
+                      testMatch: /update-feedback\.runtime\.ts/,
+                      dependencies: ['setup'],
+                      use: {
+                          ...devices['Desktop Chrome'],
+                          ...authenticated,
+                      },
+                  },
+              ]
+            : []),
     ],
 });

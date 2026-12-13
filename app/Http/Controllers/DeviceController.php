@@ -18,13 +18,17 @@ use App\Models\Organization;
 use App\Models\Site;
 use App\Models\Tag;
 use App\Services\AuditLogger;
+use App\Services\CollectionCoverage;
 use App\Services\CollectionRequestService;
 use App\Services\DangerousFeatureService;
 use App\Services\DeviceApprovalService;
+use App\Services\DeviceSafetyPolicy;
 use App\Services\KnownHostsWriter;
 use App\Services\NetworkTargetGuard;
 use App\Services\OxidizedClient;
+use App\Services\PanosLabProbe;
 use App\Services\SshHostKeyScanner;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,32 +55,60 @@ class DeviceController extends Controller
         'enabled',
     ];
 
-    public function index(Request $request): Response
+    public function index(Request $request, CollectionCoverage $coverage): Response
     {
-        $search = trim((string) $request->query('search'));
-        $devices = Device::query()
-            ->with(['group:id,name', 'site:id,name', 'tags:id,name,color', 'credentials:id,name'])
-            ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search): void {
-                $query->where('name', 'ilike', "%{$search}%")
-                    ->orWhere('ip_address', 'ilike', "%{$search}%")
-                    ->orWhere('hostname', 'ilike', "%{$search}%");
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'coverage' => ['nullable', Rule::in(CollectionCoverage::FILTERS)],
+            'site' => ['nullable', 'string', 'regex:/^(?:none|[1-9][0-9]{0,17})$/D'],
+        ]);
+        $search = trim($filters['search'] ?? '');
+        $site = $filters['site'] ?? '';
+        $filter = $filters['coverage'] ?? '';
+        $canManage = $request->user()->role->canManageInventory();
+        $fields = ['id', 'name', 'oxidized_model', 'status', 'enabled', 'approval_status',
+            'last_backup_at', 'next_collection_at', 'manual_cooldown_until', 'device_group_id', 'site_id'];
+        if ($canManage) {
+            array_push($fields, 'ip_address', 'port', 'transport');
+        }
+        $query = Device::query()->select($fields)
+            ->with(['group:id,name', 'site:id,name', 'tags:id,name,color']);
+        if ($filter !== '') {
+            $coverage->filter($query, $filter);
+        }
+        if ($site === 'none') {
+            $query->whereNull('site_id');
+        } elseif ($site !== '') {
+            $query->where('site_id', $site);
+        }
+        $devices = $query
+            ->when($search !== '', fn ($query) => $query->where(function ($query) use ($search, $canManage): void {
+                $query->whereLike('name', "%{$search}%");
+                if ($canManage) {
+                    $query->orWhereLike('ip_address', "%{$search}%")
+                        ->orWhereLike('hostname', "%{$search}%");
+                }
             }))
-            ->latest()
+            ->latest()->orderByDesc('id')
             ->paginate(25)
             ->withQueryString();
 
         return Inertia::render('devices/index', [
             'devices' => $devices,
-            'filters' => ['search' => $search],
-            'options' => $this->options(),
-            'canManage' => $request->user()->role->canManageInventory(),
+            'filters' => ['search' => $search, 'coverage' => $filter, 'site' => $site],
+            'options' => $canManage ? $this->options() : ['sites' => Site::query()->orderBy('name')->get(['id', 'name'])],
+            'canManage' => $canManage,
             'canApprove' => $request->user()->role->canManageSystem(),
         ]);
     }
 
     public function edit(Device $device, Request $request): Response
     {
+        $labAvailable = app(PanosLabProbe::class)->available($request, $device);
+
         return Inertia::render('devices/edit', [
+            'panosLabAvailable' => $labAvailable,
+            'panosLabReady' => $labAvailable && (int) $request->session()->get('auth.password_confirmed_at', 0) >= now()->subMinutes(5)->timestamp,
             'device' => [
                 ...$device->only([
                     'id', 'name', 'hostname', 'ip_address', 'port', 'transport',
@@ -236,6 +268,11 @@ class DeviceController extends Controller
         AuditLogger $audit,
         DangerousFeatureService $dangerous,
     ): RedirectResponse {
+        abort_if(
+            ! in_array($device->transport, ['ssh', 'telnet'], true) || DeviceSafetyPolicy::blockedApiModel($device->oxidized_model),
+            422,
+            __('netkeep.devices.api_model_blocked'),
+        );
         if ($device->transport === 'telnet' && ! $dangerous->enabled(DangerousFeature::Telnet)) {
             abort(422, __('netkeep.security.telnet_disabled'));
         }
@@ -395,7 +432,7 @@ class DeviceController extends Controller
                 'ip_address' => ['required', 'ip'],
                 'port' => ['nullable', 'integer', 'between:1,65535'],
                 'transport' => ['nullable', Rule::in(['ssh', 'telnet'])],
-                'oxidized_model' => ['required', 'alpha_dash:ascii', 'max:120'],
+                'oxidized_model' => ['required', 'alpha_dash:ascii', 'max:120', $this->checkModel()],
                 'enabled' => ['nullable', Rule::in(['0', '1'])],
             ]);
             if ($rowValidator->fails()) {
@@ -454,7 +491,7 @@ class DeviceController extends Controller
             'transport' => ['required', Rule::in(['ssh', 'telnet'])],
             'manufacturer' => ['nullable', 'string', 'max:120'],
             'hardware_model' => ['nullable', 'string', 'max:120'],
-            'oxidized_model' => ['required', 'alpha_dash:ascii', 'max:120'],
+            'oxidized_model' => ['required', 'alpha_dash:ascii', 'max:120', $this->checkModel()],
             'site_id' => ['nullable', 'exists:sites,id'],
             'device_group_id' => ['nullable', 'exists:device_groups,id'],
             'credential_profile_id' => ['nullable', 'exists:credential_profiles,id'],
@@ -499,6 +536,15 @@ class DeviceController extends Controller
             ->unique()
             ->values()
             ->all();
+    }
+
+    private function checkModel(): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail): void {
+            if (is_string($value) && DeviceSafetyPolicy::blockedApiModel($value)) {
+                $fail(__('netkeep.devices.api_model_blocked'));
+            }
+        };
     }
 
     /** @return list<string> */
@@ -560,6 +606,7 @@ class DeviceController extends Controller
             ],
             'oxidizedModels' => collect($nativeModels)
                 ->merge(CustomModel::query()->where('status', 'published')->pluck('slug'))
+                ->reject(static fn (string $model): bool => DeviceSafetyPolicy::blockedApiModel($model))
                 ->unique()
                 ->sort()
                 ->values()

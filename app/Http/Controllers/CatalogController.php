@@ -17,17 +17,22 @@ use Inertia\Response;
 
 class CatalogController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
+        $filter = fn ($query) => $query->when($search !== '', fn ($query) => $query->whereRaw('LOWER(name) LIKE ?', ['%'.mb_strtolower($search).'%']));
+
         return Inertia::render('catalog/index', [
-            'sites' => Site::query()->orderBy('name')->get(),
-            'groups' => DeviceGroup::query()->orderBy('name')->get(),
-            'tags' => Tag::query()->orderBy('name')->get(),
-            'manufacturers' => Manufacturer::query()->orderBy('name')->get(),
-            'hardwareModels' => HardwareModel::query()
+            'sites' => $filter(Site::query())->orderBy('name')->paginate(25, ['*'], 'sites_page')->withQueryString(),
+            'groups' => $filter(DeviceGroup::query())->orderBy('name')->paginate(25, ['*'], 'groups_page')->withQueryString(),
+            'tags' => $filter(Tag::query())->orderBy('name')->paginate(25, ['*'], 'tags_page')->withQueryString(),
+            'manufacturers' => $filter(Manufacturer::query())->orderBy('name')->paginate(25, ['*'], 'manufacturers_page')->withQueryString(),
+            'manufacturerOptions' => Manufacturer::query()->orderBy('name')->get(['id', 'name']),
+            'hardwareModels' => $filter(HardwareModel::query())
                 ->with('manufacturer:id,name')
                 ->orderBy('name')
-                ->get(),
+                ->paginate(25, ['*'], 'models_page')->withQueryString(),
+            'filters' => ['search' => $search],
         ]);
     }
 

@@ -97,7 +97,7 @@ class RunDeviceDiagnostic implements ShouldQueue
                         'run_id' => $run->id,
                         'started_at' => $run->started_at?->toIso8601String(),
                     ], now()->addMinutes(10));
-                    if (! $oxidized->restart() || ! $oxidized->collect($device->uuid)) {
+                    if (! $oxidized->restart() || ! $oxidized->collect($device->uuid, $run->uuid)) {
                         throw new RuntimeException('sandbox_rejected');
                     }
                     $events->record($run, 'engine_accepted', 'sandbox');
@@ -151,7 +151,7 @@ class RunDeviceDiagnostic implements ShouldQueue
                     $device->port,
                 );
                 if (! hash_equals((string) $device->ssh_host_key_fingerprint, (string) $scan['fingerprint'])) {
-                    app(DeviceApprovalService::class)->invalidate($device, DeviceApprovalStatus::HostKeyChanged);
+                    app(DeviceApprovalService::class)->hostKeyChanged($device);
                     app(KnownHostsWriter::class)->write();
                     throw new RuntimeException('ssh_host_key_changed');
                 }
@@ -183,13 +183,15 @@ class RunDeviceDiagnostic implements ShouldQueue
             );
             if (is_array($node)) {
                 $status = strtolower((string) (data_get($node, 'last.status') ?? ''));
-                if (in_array($status, ['error', 'failed', 'no_connection'], true)) {
-                    throw new RuntimeException('sandbox_collection_failed');
-                }
+                $started = data_get($node, 'last.start');
                 $ended = data_get($node, 'last.end');
-                if (in_array($status, ['success', 'done', 'unchanged', 'no_change'], true)
-                    && is_string($ended)
-                    && Carbon::parse($ended)->greaterThanOrEqualTo($startedAt)) {
+                $current = is_string($ended) && $ended !== '' && Carbon::parse($ended)->greaterThanOrEqualTo($startedAt)
+                    && (! is_string($started) || Carbon::parse($started)->greaterThanOrEqualTo($startedAt));
+                $failure = CollectionErrorClassifier::forStatus($status);
+                if ($current && $failure !== null) {
+                    throw new RuntimeException($failure === 'collection_timelimit' ? 'sandbox_collection_timeout' : 'sandbox_collection_failed');
+                }
+                if ($current && in_array($status, ['success', 'done', 'unchanged', 'no_change'], true)) {
                     $runs->succeed($run);
 
                     return;

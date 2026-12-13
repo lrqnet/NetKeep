@@ -24,8 +24,6 @@ class PortableS3BackupTest extends TestCase
 
     private const PASSWORD_FILE = '/var/lib/netkeep/restore-inbox/e2e-s3-password';
 
-    private const PASSWORD = 'NetKeep E2E recovery password only';
-
     protected function setUp(): void
     {
         if (! filter_var(getenv('NETKEEP_INTEGRATION_TESTS'), FILTER_VALIDATE_BOOL)) {
@@ -62,6 +60,7 @@ class PortableS3BackupTest extends TestCase
         File::put($model.'/e2e.rb', "class E2e < Oxidized::Model\nend\n");
         File::put($branding.'/e2e-brand.txt', 'NetKeep E2E');
 
+        $password = bin2hex(random_bytes(32));
         $destination = BackupDestination::query()->create([
             'type' => 's3',
             'name' => 'S3Mock E2E',
@@ -74,7 +73,7 @@ class PortableS3BackupTest extends TestCase
                 'secret' => 'integration-secret',
                 'path_style' => true,
                 'encryption_mode' => 'password',
-                'password' => self::PASSWORD,
+                'password' => $password,
             ],
         ]);
 
@@ -116,35 +115,85 @@ class PortableS3BackupTest extends TestCase
         }
         rename(self::ARCHIVE.'.partial', self::ARCHIVE);
         chmod(self::ARCHIVE, 0600);
-        File::put(self::PASSWORD_FILE, self::PASSWORD."\n", true);
-        chmod(self::PASSWORD_FILE, 0600);
+        File::replace(self::PASSWORD_FILE, $password."\n", 0600);
 
         $this->assertSame($archive->checksum, hash_file('sha256', self::ARCHIVE));
+        if (filter_var(getenv('NETKEEP_R2_ARCHIVE_TESTS'), FILTER_VALIDATE_BOOL)) {
+            $this->roundTripThroughR2((string) $archive->checksum);
+        }
         $this->assertStringNotContainsString(
             'hostname e2e-preserved',
             File::get(self::ARCHIVE),
         );
 
-        $stage = rtrim((string) config('netkeep.restore_inbox'), '/').'/e2e-validation';
-        File::deleteDirectory($stage);
-        $extractor = new BackupV2Extractor(
-            $stage,
-            (int) config('netkeep.restore_max_expanded_size'),
-            (int) config('netkeep.restore_max_files'),
-        );
-        app(BackupDecryptor::class)->stream(
-            self::ARCHIVE,
-            self::PASSWORD,
-            null,
-            fn (string $chunk) => $extractor->feed($chunk),
-        );
-        $manifest = app(BackupV2Validator::class)->validate($stage, $extractor->finish());
+        $stage = rtrim((string) config('netkeep.restore_inbox'), '/').'/e2e-validation-'.bin2hex(random_bytes(8));
+        try {
+            $extractor = new BackupV2Extractor(
+                $stage,
+                (int) config('netkeep.restore_max_expanded_size'),
+                (int) config('netkeep.restore_max_files'),
+            );
+            app(BackupDecryptor::class)->stream(
+                self::ARCHIVE,
+                $password,
+                null,
+                fn (string $chunk) => $extractor->feed($chunk),
+            );
+            $manifest = app(BackupV2Validator::class)->validate($stage, $extractor->finish());
 
-        $this->assertSame(2, $manifest['format']);
-        $this->assertSame($archive->uuid, $manifest['archive_uuid']);
-        $this->assertFileExists($stage.'/repository/e2e-configuration');
-        $this->assertFileExists($stage.'/model/e2e.rb');
-        $this->assertFileExists($stage.'/branding/e2e-brand.txt');
-        File::deleteDirectory($stage);
+            $this->assertSame(2, $manifest['format']);
+            $this->assertSame($archive->uuid, $manifest['archive_uuid']);
+            $this->assertFileExists($stage.'/repository/e2e-configuration');
+            $this->assertFileExists($stage.'/model/e2e.rb');
+            $this->assertFileExists($stage.'/branding/e2e-brand.txt');
+        } finally {
+            File::deleteDirectory($stage);
+        }
+        $this->assertDirectoryDoesNotExist($stage);
+    }
+
+    private function roundTripThroughR2(string $checksum): void
+    {
+        $this->assertTrue(filter_var(getenv('NETKEEP_R2_TESTS'), FILTER_VALIDATE_BOOL));
+        $endpoint = (string) env('NETKEEP_R2_ENDPOINT');
+        $this->assertMatchesRegularExpression('~\Ahttps://[a-z0-9]+(?:\.(?:eu|fedramp))?\.r2\.cloudflarestorage\.com/?\z~i', $endpoint);
+        $disk = Storage::build([
+            'driver' => 's3',
+            'key' => (string) env('NETKEEP_R2_ACCESS_KEY'),
+            'secret' => (string) env('NETKEEP_R2_SECRET_KEY'),
+            'region' => 'auto',
+            'bucket' => (string) env('NETKEEP_R2_BUCKET'),
+            'endpoint' => $endpoint,
+            'use_path_style_endpoint' => true,
+            'throw' => true,
+            'http' => app(SafeHttpClient::class)->options($endpoint),
+        ]);
+        $remote = 'netkeep-e2e/'.bin2hex(random_bytes(24)).'.nkb';
+        $download = self::ARCHIVE.'.r2';
+        $source = fopen(self::ARCHIVE, 'rb');
+        $this->assertIsResource($source);
+        try {
+            $this->assertTrue($disk->put($remote, $source));
+            $input = $disk->readStream($remote);
+            $this->assertIsResource($input);
+            $output = fopen($download, 'xb');
+            $this->assertIsResource($output);
+            try {
+                $this->assertTrue(chmod($download, 0600));
+                $this->assertSame(filesize(self::ARCHIVE), stream_copy_to_stream($input, $output));
+            } finally {
+                fclose($input);
+                fclose($output);
+            }
+            $this->assertSame($checksum, hash_file('sha256', $download));
+            $this->assertTrue(rename($download, self::ARCHIVE));
+        } finally {
+            if (is_resource($source)) {
+                fclose($source);
+            }
+            File::delete($download);
+            $this->assertTrue($disk->delete($remote));
+        }
+        $this->assertFalse($disk->fileExists($remote));
     }
 }

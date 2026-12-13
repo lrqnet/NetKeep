@@ -17,6 +17,8 @@ class PasswordResetTest extends TestCase
     {
         parent::setUp();
 
+        config(['mail.default' => 'smtp']);
+
         $this->skipUnlessFortifyHas(Features::resetPasswords());
     }
 

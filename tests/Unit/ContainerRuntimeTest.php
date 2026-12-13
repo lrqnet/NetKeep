@@ -6,6 +6,24 @@ use PHPUnit\Framework\TestCase;
 
 class ContainerRuntimeTest extends TestCase
 {
+    public function test_disposable_restore_network_allows_only_loopback_and_dormant_kernel_tunnels(): void
+    {
+        require_once dirname(__DIR__, 2).'/scripts/restore-drill.php';
+
+        $loopback = ['lo' => ['up' => true, 'unicast' => [['address' => '127.0.0.1'], ['address' => '::1']]]];
+        $this->assertTrue(netkeepDrillIsIsolated($loopback));
+        $this->assertTrue(netkeepDrillIsIsolated($loopback + ['gre0' => ['up' => false, 'unicast' => [['family' => 17]]]]));
+        $this->assertFalse(netkeepDrillIsIsolated(false));
+        $this->assertFalse(netkeepDrillIsIsolated([]));
+        $this->assertFalse(netkeepDrillIsIsolated(['lo' => ['up' => true]]));
+        $this->assertFalse(netkeepDrillIsIsolated($loopback + ['eth0' => ['up' => false]]));
+        $this->assertFalse(netkeepDrillIsIsolated($loopback + ['eth0' => ['up' => true]]));
+        $this->assertFalse(netkeepDrillIsIsolated($loopback + ['tunl0' => ['up' => true]]));
+        $this->assertFalse(netkeepDrillIsIsolated($loopback + ['sit0' => ['up' => false, 'unicast' => [['address' => '192.0.2.5']]]]));
+        $loopback['lo']['unicast'][] = ['address' => '192.0.2.1'];
+        $this->assertFalse(netkeepDrillIsIsolated($loopback));
+    }
+
     public function test_worker_keeps_a_long_lived_queue_process_and_observes_maintenance(): void
     {
         $path = is_file('/usr/local/bin/worker.sh')
@@ -42,7 +60,7 @@ class ContainerRuntimeTest extends TestCase
         $this->assertIsString($script);
         $app = strpos($script, "restart app\n");
         $oxidized = strpos($script, "restart oxidized sandbox\n");
-        $workers = strpos($script, "restart worker scheduler\n");
+        $workers = strpos($script, "restart worker backup-worker notification-worker scheduler\n");
         $finalize = strpos($script, 'netkeep:restore finalize');
 
         $this->assertIsInt($app);
@@ -62,7 +80,7 @@ class ContainerRuntimeTest extends TestCase
 
         $this->assertIsString($compose);
         $this->assertMatchesRegularExpression(
-            '/^    worker:\n(?:(?!^    \S).)*?^        depends_on:\n(?:(?!^        \S).)*?^            oxidized:\n^                condition: service_healthy$/ms',
+            '/^    worker: &netkeep-worker\n(?:(?!^    \S).)*?^        depends_on:\n(?:(?!^        \S).)*?^            oxidized:\n^                condition: service_healthy$/ms',
             $compose,
         );
         $this->assertMatchesRegularExpression(
@@ -135,14 +153,14 @@ class ContainerRuntimeTest extends TestCase
         $this->assertIsString($updater);
         $this->assertIsString($oxidized);
         $this->assertIsString($simulator);
-        $this->assertStringContainsString('golang:1.27.3-alpine@sha256:', $updater);
-        $this->assertStringContainsString('docker:29.9.3-cli@sha256:', $updater);
+        $this->assertStringContainsString('golang:1.27.5-alpine@sha256:', $updater);
+        $this->assertStringContainsString('docker:29.10.2-cli@sha256:', $updater);
         $this->assertStringContainsString('rm -f /usr/local/libexec/docker/cli-plugins/docker-buildx', $updater);
-        $this->assertStringContainsString('golang:1.27.3-alpine@sha256:', $oxidized);
+        $this->assertStringContainsString('golang:1.27.5-alpine@sha256:', $oxidized);
         $this->assertStringContainsString('COPY --from=tools-build /netkeep-oxidized-reporter', $oxidized);
         $this->assertStringContainsString('COPY --from=tools-build /netkeep-sandbox-controller', $oxidized);
         $this->assertStringContainsString('USER 30000:30000', $oxidized);
-        $this->assertStringContainsString('golang:1.27.3-alpine@sha256:', $simulator);
+        $this->assertStringContainsString('golang:1.27.5-alpine@sha256:', $simulator);
         $this->assertStringContainsString("\nFROM scratch\n", $simulator);
         $this->assertStringContainsString('USER 30001:30001', $simulator);
     }
@@ -154,7 +172,7 @@ class ContainerRuntimeTest extends TestCase
 
         $this->assertIsString($workflow);
         $this->assertSame(4, substr_count($workflow, $installer));
-        $this->assertSame(4, substr_count($workflow, 'cosign-release: v3.1.4'));
+        $this->assertSame(4, substr_count($workflow, 'cosign-release: v3.1.6'));
         $this->assertStringNotContainsString(
             'sigstore/cosign-installer@f713795cb21599bc4e5c4b58cbad1da852d7eeb9',
             $workflow,
@@ -171,11 +189,16 @@ class ContainerRuntimeTest extends TestCase
         $this->assertIsString($compose);
         $this->assertIsString($preflight);
         $this->assertIsString($workflow);
-        $this->assertStringContainsString('docker.io/lrqnet/netkeep:1.0.13', $compose);
-        $this->assertStringContainsString('docker.io/lrqnet/netkeep-updater:1.0.13', $compose);
-        $this->assertSame(2, substr_count($compose, 'docker.io/lrqnet/netkeep-oxidized:0.37.0-r10'));
-        $this->assertStringContainsString('tags: type=raw,value=0.37.0-r10', $workflow);
-        $this->assertStringContainsString('docker.io/lrqnet/netkeep-oxidized:0.37.0-r10', $preflight);
+        $this->assertStringContainsString('docker.io/lrqnet/netkeep:1.1.0', $compose);
+        $this->assertStringContainsString('docker.io/lrqnet/netkeep-updater:1.1.0', $compose);
+        $revision = trim((string) file_get_contents($root.'/docker/oxidized/version.txt'));
+        $manifest = json_decode((string) file_get_contents($root.'/docker/oxidized/upstream.json'), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertMatchesRegularExpression('/^'.preg_quote($manifest['base'], '/').'-r[1-9][0-9]*$/', $revision);
+        $this->assertSame(2, substr_count($compose, 'docker.io/lrqnet/netkeep-oxidized:'.$revision.'}'));
+        $this->assertStringContainsString('FROM oxidized/oxidized:'.$manifest['base'].'@sha256:', (string) file_get_contents($root.'/Dockerfile.oxidized'));
+        $this->assertStringContainsString('cat docker/oxidized/version.txt', $preflight);
+        $this->assertStringContainsString('tags: type=raw,value=${{ needs.preflight.outputs.oxidized_version }}', $workflow);
+        $this->assertStringContainsString('docker.io/lrqnet/netkeep-oxidized:${OXIDIZED_VERSION}', $preflight);
         $this->assertSame(3, substr_count($workflow, 'needs: preflight'));
         $this->assertStringContainsString('sh scripts/release-preflight.sh', $workflow);
         $this->assertStringContainsString('Reject previously published immutable tags', $workflow);
@@ -195,7 +218,7 @@ class ContainerRuntimeTest extends TestCase
             $preflight,
         );
         $this->assertStringContainsString(
-            's#docker.io/lrqnet/netkeep-oxidized:0.37.0-r10#docker.io/lrqnet/netkeep-oxidized@${OXIDIZED_DIGEST}#g',
+            's#docker.io/lrqnet/netkeep-oxidized:${OXIDIZED_VERSION}#docker.io/lrqnet/netkeep-oxidized@${OXIDIZED_DIGEST}#g',
             $workflow,
         );
     }

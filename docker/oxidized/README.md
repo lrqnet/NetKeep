@@ -1,25 +1,56 @@
-# Oxidized model backports
+# NetKeep Oxidized 0.38.1
 
-The runtime stays on the official 0.37.0 base. `upstream.json` records the
-immutable upstream commit and SHA-256 of every copied production file:
-26 equipment models (including new FTD and VSOL OLT models), the model base
-class string mutability fix, and the HTTP input compatibility needed by FTD
-(public request methods, DELETE and configurable port).
+The runtime uses unmodified models and HTTP input from the official image
+pinned in `Dockerfile.oxidized`. The NetKeep image revision in `version.txt`
+also covers the reporter and sandbox controller. The release workflow checks
+the Compose references against this file before publishing.
 
-Files in `upstream/` are copied verbatim from ytti/oxidized at
-`76e630b70e04901a48eda3bf14a7773d94d7a482`, under Apache-2.0; see LICENSE.
-The build verifies their checksums before replacing the matching gem files.
-No other upstream core, SSH or scheduler changes are included.
-
-FTD also requires rubyzip 3.7.0, installed from a checksum-verified gem.
+`upstream.json` records the upstream gem checksum, the expected engine and
+web versions, and SHA-256 values for the production files covered by the
+previous backports and the new ITMGOS model. The build verifies the
+installed files offline. A version mismatch fails the build instead of
+overwriting the upstream code. The FTD dependency rubyzip 3.7.1 is verified
+before installation. The base image also includes the Debian copy of
+rubyzip 2.3.2. The regression runner checks the active gem after loading the
+models and fails unless Ruby selected 3.7.1.
 
 ## Regression tests
 
-The `model-tests` Docker target includes upstream model tests, fixtures for the
-changed models, HTTP tests, and Mocha. Only the coverage setup was removed from
-upstream `spec_helper.rb`; the production image contains none of these test
-files or development dependencies. `tests/run.rb` verifies installed checksums
-and loads every backported model before running the tests.
+The model-tests target runs a subset of the upstream 0.38.1 model and HTTP
+tests. Fixtures match that tag. Coverage instrumentation is excluded from
+the test helper. The final runtime does not include the test suite.
+
+`spec/web_contract_spec.rb` uses Rack requests against oxidized-web 0.19.0
+and the Oxidized 0.38.1 node list, worker and hook environment builder.
+The source, job result and output are synthetic. No listener, device
+connection or reporter process is needed.
+
+In the upstream contract, `GET /reload` with `Accept: application/json` returns the plain text
+`reloaded list of nodes`. A successful `PUT /node/next/<name>.json` returns
+`["ok"]` even when the node is running and the request is ignored. Reload
+replaces node instances and discards pending request flags. A running job
+retains its original hook identity, while the new node can lack its result.
+`GET /nodes.json` exposes the latest job times and status without an attempt
+identifier. Use the hook identity to correlate the exact attempt.
+
+The default image command loads `production.rb` and the version-checked
+NetKeep adapter. The sandbox controller loads `sandbox.rb` with the
+upstream queue. Both launchers redact source records in node loading
+errors and suppress variables in node listings. The gem files remain
+unmodified. The Rack suite also exercises the adapter against an in-memory
+feed parsed by the real HTTP source.
+
+During a production reload, a tagged pending request keeps its queue
+position only for a unique, unchanged node with the same approval HMAC.
+The adapter drops pending requests on removal, target or credential change,
+missing revision, or a bootstrap node. An already started device connection
+may finish, but its result stays detached from a replacement node with a
+different approval. Existing installations need the revision-bearing NetKeep
+node feed to retain pending work across reloads.
+
+For tagged jobs the production API exposes `last.netkeep_run_uuid` until the
+next request clears the result. Untagged jobs have no such field. The API
+omits variable values, approval tokens and raw request metadata.
 
 ```sh
 docker build -f Dockerfile.oxidized --target model-tests -t netkeep-oxidized:model-tests .
@@ -30,17 +61,44 @@ docker run --rm --network none --read-only --cap-drop ALL \
   -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp timeout 240 ruby /tests/run.rb
 ```
 
-PAN-OS API now backs up the running configuration by default. Set the device
-variable `panos_api_candidate: true` to retain the former candidate export
-behavior. FTD uses the HTTP input and creates/deletes its export file
-(default `oxidized.zip`) on the device; use a dedicated export filename.
-Actual equipment and firmware compatibility still needs device validation.
-
 ## NetKeep transport scope
 
-NetKeep currently accepts SSH and Telnet devices. FTD and PAN-OS API are HTTP
-models: their files and HTTP compatibility are present and tested in the engine,
-but HTTP collection cannot yet be configured through NetKeep's device workflow.
-This backport does not add HTTP transport to the application. VSOL uses SSH.
-The `panos_api_candidate` setting above is an Oxidized model variable, not a
-new field in NetKeep's device editor.
+Automatic collection uses SSH or explicitly enabled Telnet. VSOL uses SSH.
+NetKeep blocks both HTTP models in the device workflow and in the production
+and sandbox node feeds, including previously approved devices. The block also
+applies when unreviewed drivers are enabled. Refresh the engine node list
+after an upgrade to discard any previously cached records.
+
+The upstream [FTD exporter](https://github.com/ytti/oxidized/blob/0.38.1/lib/oxidized/model/ftd.rb)
+deletes an existing export on the equipment before starting. It asks for an
+unencrypted export, downloads it, then deletes the file. Its default filename
+is `oxidized.zip`. The [PAN-OS API model](https://github.com/ytti/oxidized/blob/0.38.1/lib/oxidized/model/panos_api.rb)
+places credentials and API keys in query strings. The
+[HTTP input](https://github.com/ytti/oxidized/blob/0.38.1/lib/oxidized/input/http.rb)
+can log those URIs during debugging. Neither model receives lab credentials.
+
+## Isolated PAN-OS lab check
+
+Use a disposable, explicitly authorized lab only. Production always disables
+the check. Set `APP_ENV=lab`, `APP_DEBUG=false`, `NETKEEP_LAB_PANOS_API=true`
+and list the authorized literal IP addresses in the comma-separated
+`NETKEEP_LAB_PANOS_API_IPS` setting. An empty list disables the check.
+For automated tests and local development the same opt-ins apply.
+
+Open the editor over HTTPS as an owner or administrator. The lab device must
+already have current SSH approval for the built-in `panos` model, a single
+approved IP address and no hostname. Confirm your password and authorization.
+Supply a dedicated read-only XML API key each time. The certificate must
+chain to a trusted CA and include the approved IP in its subject alternative
+names. Revoke the lab key after testing.
+
+The application sends a single HTTPS POST to the approved IP on port 443,
+with [header authentication](https://docs.paloaltonetworks.com/ngfw/api/api-authentication-and-security).
+It requests [active configuration](https://docs.paloaltonetworks.com/ngfw/api/pan-os-xml-api-request-types-and-actions)
+using `type=config`, `action=show`, `xpath=/config`. No redirects, proxy,
+shared device credentials, diagnostic trace, Git commit or collection status
+updates are used. The response limit is 4 MiB. The editor displays the byte
+count and SHA-256 of the serialized configuration element. The audit trail
+records the outcome and successful byte count. Disable request-body and
+credential logging on lab proxies. Actual firmware compatibility and
+certificate validation on physical equipment remain unverified.

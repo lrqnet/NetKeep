@@ -38,6 +38,9 @@ class SandboxNodesController extends Controller
                 ->first();
             if (
                 (! $diagnostic && ! $model)
+                || ! in_array($device->transport, ['ssh', 'telnet'], true)
+                || DeviceSafetyPolicy::blockedApiModel($device->oxidized_model)
+                || DeviceSafetyPolicy::blockedApiModel((string) ($selection['model_slug'] ?? ''))
                 || ! $approval->isCurrent($device)
                 || ($diagnostic && ! $safety->allows($device))
                 || (
@@ -54,7 +57,7 @@ class SandboxNodesController extends Controller
         }
 
         $nodes = $device
-            ? [[...$presenter->present($device), 'model' => (string) $selection['model_slug']]]
+            ? [[...$presenter->present($device, trackRevision: false), 'model' => (string) $selection['model_slug']]]
             : [[
                 'name' => '__netkeep_sandbox_bootstrap__',
                 'ip' => '192.0.2.2',

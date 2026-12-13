@@ -4,8 +4,21 @@ namespace App\Services;
 
 class CollectionErrorClassifier
 {
-    public function classify(?string $type, ?string $reason): string
+    public static function forStatus(string $status): ?string
     {
+        return match (strtolower($status)) {
+            'timelimit' => 'collection_timelimit',
+            'error', 'fail', 'failed', 'no_connection' => 'engine_failure',
+            default => null,
+        };
+    }
+
+    public function classify(?string $type, ?string $reason, ?string $jobStatus = null): string
+    {
+        if (self::forStatus($jobStatus ?? '') === 'collection_timelimit') {
+            return 'collection_timelimit';
+        }
+
         $error = strtolower(trim(($type ?? '').' '.($reason ?? '')));
 
         return match (true) {

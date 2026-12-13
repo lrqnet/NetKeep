@@ -21,7 +21,7 @@ export default function Welcome({ installed }: { installed: boolean }) {
     return (
         <>
             <Head title={t('welcome.head_title')} />
-            <div className="min-h-screen bg-[#07111f] text-white">
+            <div className="min-h-screen overflow-x-clip bg-[#07111f] text-white">
                 <header className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-6 py-6 lg:px-8">
                     <div className="flex items-center gap-3 text-lg font-semibold">
                         <span className="grid size-10 place-items-center rounded-xl bg-emerald-400 text-[#07111f]">
@@ -35,7 +35,14 @@ export default function Welcome({ installed }: { installed: boolean }) {
                             asChild
                             className="bg-white text-[#07111f] hover:bg-slate-100"
                         >
-                            <Link href={installed ? '/login' : '/register'}>
+                            <Link
+                                href={installed ? '/login' : '/register'}
+                                aria-label={
+                                    installed
+                                        ? t('welcome.sign_in')
+                                        : t('welcome.start_installation')
+                                }
+                            >
                                 <span className="hidden sm:inline">
                                     {installed
                                         ? t('welcome.sign_in')
@@ -97,7 +104,7 @@ export default function Welcome({ installed }: { installed: boolean }) {
                                 {[
                                     'Docker Compose',
                                     'PostgreSQL',
-                                    'Oxidized 0.37.0',
+                                    'Oxidized 0.38.1',
                                     'PT · EN · ES',
                                 ].map((item) => (
                                     <span
@@ -118,7 +125,7 @@ export default function Welcome({ installed }: { installed: boolean }) {
                                     <span className="size-2.5 rounded-full bg-red-400" />
                                     <span className="size-2.5 rounded-full bg-amber-300" />
                                     <span className="size-2.5 rounded-full bg-emerald-400" />
-                                    <span className="ml-3 text-xs text-slate-500">
+                                    <span className="ml-3 text-xs text-slate-300">
                                         netkeep.local/dashboard
                                     </span>
                                 </div>
@@ -136,7 +143,7 @@ export default function Welcome({ installed }: { installed: boolean }) {
                                             {t('welcome.engine_online')}
                                         </span>
                                     </div>
-                                    <div className="grid grid-cols-3 gap-3">
+                                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                                         {[
                                             [
                                                 formatNumber(5024),
@@ -203,11 +210,11 @@ export default function Welcome({ installed }: { installed: boolean }) {
                                                     <p className="truncate text-sm">
                                                         {name}
                                                     </p>
-                                                    <p className="text-xs text-slate-500">
+                                                    <p className="text-xs text-slate-300">
                                                         {event}
                                                     </p>
                                                 </div>
-                                                <span className="text-xs text-slate-500">
+                                                <span className="text-xs text-slate-300">
                                                     {time}
                                                 </span>
                                             </div>
@@ -260,7 +267,7 @@ export default function Welcome({ installed }: { installed: boolean }) {
                                 </span>
                                 NetKeep
                             </div>
-                            <p className="mt-3 text-sm text-slate-500">
+                            <p className="mt-3 text-sm text-slate-300">
                                 © {currentYear} NetKeep.{' '}
                                 {t('welcome.footer_rights')}
                             </p>

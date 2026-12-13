@@ -35,22 +35,23 @@ RUN composer install \
     --prefer-dist \
     --optimize-autoloader
 
-FROM node:22-bookworm-slim@sha256:5ec23b7c622b00547753bc6ffd78085dd868a68aeb41c8e0a1418f033e13d96d AS frontend
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS frontend
 WORKDIR /app
 COPY package.json package-lock.json ./
-RUN npm ci --ignore-scripts
+RUN --mount=type=cache,id=netkeep-npm,target=/root/.npm,sharing=locked \
+    npm ci --ignore-scripts --no-audit --no-fund --prefer-offline --maxsockets=4 --fetch-retries=4
 COPY resources resources
 COPY public public
 COPY components.json tsconfig.json vite.config.ts ./
-RUN npm run build
+RUN RAYON_NUM_THREADS=2 npm run build
 
-FROM postgres:18.4-bookworm@sha256:882236b897e39051d2368c5ccc6cda944904723506b2dfc97f2a8f5bc9afa382 AS postgres-client
+FROM postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35 AS postgres-client
 
-FROM dunglas/frankenphp:1-php8.4-bookworm@sha256:7dfebdddf5f92d0edfceb6905c9fc88e82906639eb5e14644b8851a416da90a9 AS runtime-base
+FROM dunglas/frankenphp:1-php8.4-bookworm@sha256:7dfebdddf5f92d0edfceb6905c9fc88e82906639eb5e14644b8851a416da90a9 AS php-runtime
 COPY scripts/check-php-security.php /usr/local/lib/netkeep/check-php-security.php
 RUN php /usr/local/lib/netkeep/check-php-security.php \
     && frankenphp php-cli /usr/local/lib/netkeep/check-php-security.php
-RUN install-php-extensions \
+RUN IPE_PROCESSOR_COUNT=2 install-php-extensions \
         bcmath \
         intl \
         opcache \
@@ -76,6 +77,7 @@ RUN install-php-extensions \
 RUN groupadd --gid 20000 netkeep \
     && useradd --uid 20000 --gid 20000 --home-dir /app --no-create-home --shell /usr/sbin/nologin netkeep
 
+FROM php-runtime AS runtime-base
 ARG NETKEEP_VERSION=dev
 LABEL org.opencontainers.image.title="NetKeep" \
     org.opencontainers.image.authors="Lucas Quaresma <keep@lrq.lat>" \

@@ -24,8 +24,9 @@ class CollectionRunController extends Controller
             'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
-        $runs = $device->collectionRuns()
-            ->with(['requester:id,name', 'parent:id,uuid', 'artifacts'])
+        $historyIds = $device->archivedHistories()->pluck('devices.id')->all();
+        $runs = CollectionRun::query()->whereIn('device_id', [$device->id, ...$historyIds])
+            ->with(['requester:id,name', 'parent:id,uuid', 'artifacts', 'device:id,name,deleted_at'])
             ->when($filters['status'] ?? null, fn ($query, $status) => $query->where('status', $status))
             ->when($filters['origin'] ?? null, fn ($query, $origin) => $query->where('trigger', $origin))
             ->when($filters['from'] ?? null, fn ($query, $from) => $query->whereDate('created_at', '>=', $from))
@@ -36,7 +37,9 @@ class CollectionRunController extends Controller
 
         return response()->json([
             'data' => $runs->getCollection()->map(
-                fn (CollectionRun $run): array => $serializer->run($run, $request->user()),
+                fn (CollectionRun $run): array => $serializer->run($run, $request->user()) + [
+                    'historical_device' => $run->device_id !== $device->id ? ['id' => $run->device_id, 'name' => $run->device->name] : null,
+                ],
             )->values(),
             'meta' => [
                 'current_page' => $runs->currentPage(),

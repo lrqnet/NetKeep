@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { gotoWithTlsRetry } from './support/navigation';
+import { fulfillInertiaPage, gotoWithTlsRetry } from './support/navigation';
 
 for (const scenario of ['changes', 'empty', 'failure'] as const) {
     test(`configuration comparison handles ${scenario}`, async ({ page }) => {
@@ -14,17 +14,16 @@ for (const scenario of ['changes', 'empty', 'failure'] as const) {
         const newer = 'b'.repeat(40);
 
         await page.route(`**${href}`, async (route) => {
-            const response = await route.fetch();
-            const payload = await response.json();
-            payload.props.versions = [newer, older].map((hash) => ({
-                hash,
-                date: '2026-11-04T12:00:00Z',
-                author: 'Fixture',
-                subject: 'Fixture revision',
-            }));
-            payload.props.historyUnavailable = false;
-            payload.props.content = 'fixture configuration';
-            await route.fulfill({ response, json: payload });
+            await fulfillInertiaPage(route, (payload) => {
+                payload.props.versions = [newer, older].map((hash) => ({
+                    hash,
+                    date: '2026-11-04T12:00:00Z',
+                    author: 'Fixture',
+                    subject: 'Fixture revision',
+                }));
+                payload.props.historyUnavailable = false;
+                payload.props.content = 'fixture configuration';
+            });
         });
         await page.route(`**${href}/diff?*`, async (route) => {
             const url = new URL(route.request().url());

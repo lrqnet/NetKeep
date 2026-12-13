@@ -3,6 +3,10 @@
 AGENTS.md
 .env
 .env.*
+.*.env
+playwright/.auth
+playwright-report
+test-results
 !.env.example
 .secrets
 backups
@@ -13,6 +17,7 @@ public/build
 bootstrap/cache/*.php
 storage/*.key
 storage/app/*
+storage/framework/testing*
 storage/framework/cache/*
 storage/framework/sessions/*
 storage/framework/views/*

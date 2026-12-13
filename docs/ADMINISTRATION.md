@@ -4,12 +4,51 @@ Proprietários e administradores acessam três áreas independentes para
 configurar serviços externos. Operadores e leitores não recebem acesso a
 essas páginas.
 
+## E-mail de conta
+
+Convites e recuperação de senha usam o serviço de e-mail da aplicação, separado
+dos canais SMTP de notificações. No Compose, configure `MAIL_MAILER=smtp`,
+`MAIL_HOST`, `MAIL_PORT`, `MAIL_SCHEME`, `MAIL_USERNAME`, `MAIL_PASSWORD`,
+`MAIL_FROM_ADDRESS` e `MAIL_FROM_NAME` no ambiente da instalação e recrie os
+serviços da aplicação. Use um remetente e uma conexão SMTP apropriados para o
+provedor. A senha deve ser mantida fora do repositório.
+
+O modo padrão `log` não entrega e-mails. Enquanto não houver transporte de
+entrega configurado, novos convites são bloqueados e links de redefinição não
+são registrados em logs. Um erro de transporte após a criação do usuário é
+informado ao administrador; após corrigir o envio, use a recuperação de senha.
+
 ## Integrações
 
 **Integrações** conecta fontes de inventário LibreNMS e NetBox em modo
 somente leitura. Identidade, IP, local, tags e estado podem ser
 sincronizados, mas credenciais, drivers e agendas de coleta permanecem sob
 controle do NetKeep.
+
+Cada fonte pode filtrar por nome exato de local e de tag, sem diferenciar
+maiúsculas de minúsculas. Os dois filtros devem corresponder quando preenchidos.
+No LibreNMS, as tags disponíveis para esse filtro são o tipo e o sistema
+operacional informados pela API; no NetBox, são as tags do equipamento.
+Equipamentos já importados que não passam no filtro deixam de receber
+atualizações dessa fonte e não são marcados como ausentes apenas por causa do
+filtro. Removê-los da origem continua sujeito ao prazo de ausência configurado.
+
+Por padrão, IPs duplicados são sinalizados como conflito. Opcionalmente, uma
+fonte pode vincular um novo registro a um único equipamento existente com o
+mesmo IP literal. A fonte original continua responsável pelos atributos e pelo
+estado do equipamento; a fonte vinculada não altera credenciais, aprovações,
+coletas ou histórico. Se o IP do registro vinculado mudar, o vínculo é
+removido e o registro passa pela aprovação normal. Conflitos já existentes
+podem ser conciliados em **Integrações**: escolha o equipamento a manter e
+confirme o arquivamento do duplicado. As configurações de acesso do duplicado
+não são transferidas. Seus backups e coletas continuam vinculados ao registro
+original e aparecem no histórico do equipamento principal. Na tela de
+configurações, abra o histórico anterior para consultar, comparar ou baixar as
+versões Git originais. A conciliação aguarda o término de coletas em andamento
+ou na fila antes de arquivar o registro.
+Desativar a opção impede novos vínculos, mas preserva vínculos existentes.
+As tags recebidas são acrescentadas; remover uma tag na origem não a remove do
+NetKeep automaticamente.
 
 Uma sincronização que falha mantém a fonte configurada e apresenta somente uma
 mensagem segura. O estado e a auditoria registram um código estável, sem corpo
@@ -29,7 +68,7 @@ operacionais até uma nova ativação.
 ## Proteção de dados
 
 **Proteção de dados** reúne backups completos criptografados em armazenamento
-local ou S3 e espelhamento para um repositório Git privado. Backups são
+local, S3 ou Google Drive e espelhamento para um repositório Git privado. Backups são
 criptografados antes do armazenamento. O método de recuperação deve ser
 guardado fora do NetKeep.
 

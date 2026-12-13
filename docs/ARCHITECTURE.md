@@ -8,14 +8,16 @@ LAN administrativa / Internet
     FrankenPHP + Caddy
        |       |       \
        |       |        \ egress validado
-       |       +----- worker -------- integrações, alertas, S3 e Git
+       |       +----- worker -------------- fila padrão
+       |       +----- backup-worker ------- cópias e preparação de atualização
+       |       +----- notification-worker - distribuição de alertas
        |              /
        +------ scheduler
        |
        +---- rede internal ---- PostgreSQL
        |                     usuário não privilegiado
        |
-       +---- rede internal ---- Oxidized 0.37.0 ---- Git permanente
+       +---- rede internal ---- Oxidized 0.38.1 ---- Git permanente
                     |              |
               device_access    equipamentos aprovados
        |
@@ -27,9 +29,9 @@ LAN administrativa / Internet
 Docker socket ---- updater sem rede ---- volume update_exchange ---- Laravel
 ```
 
-Web, worker e scheduler usam a mesma imagem NetKeep, executada como UID 20000.
-Os motores usam uma imagem derivada do Oxidized 0.37.0, com backports de
-modelos e compatibilidade HTTP fixados em `docker/oxidized/upstream.json`,
+Web, workers e scheduler usam a mesma imagem NetKeep, executada como UID 20000.
+Os motores usam uma imagem derivada do Oxidized 0.38.1, com os hashes dos
+modelos e da entrada HTTP registrados em `docker/oxidized/upstream.json`,
 executada como UID 30000. PostgreSQL, Oxidized, sandbox e recovery não publicam
 portas no host.
 
@@ -90,8 +92,24 @@ NetKeep é o único agendador:
 - jitter de até 10% para evitar rajadas.
 
 O UUID é a identidade técnica no motor e no Git. Nome e grupo são apenas
-apresentação, evitando colisões. O painel estima a duração mínima do ciclo e
-alerta quando ela não cabe no menor intervalo configurado.
+apresentação, evitando colisões. O painel separa a coleta bem-sucedida de
+uma alteração efetiva. Em cada site é possível abrir as listas de
+equipamentos sem cópia, atrasados, em falha ou com alterações recentes.
+
+O cálculo de capacidade considera o limite do site mais carregado, o limite
+global e a cadência de recuperação do agendador em caso de atraso dos eventos.
+Uma conclusão pode preencher a vaga antes do próximo minuto. A estimativa
+conservadora usa o maior valor entre a fila observada e o percentil 95 de espera,
+mais o tempo dos lotes. Para 500 equipamentos sem limite de site adicional,
+cinco vagas e 20 s por lote, o último lote começa após 99 minutos nessa
+estimativa. As medições usam até 5.000 execuções agendadas nas últimas 24 horas.
+
+A execução automática do backup às 02h30 enfileira um trabalho por destino
+ativo. O trabalhador de backups atende a fila `backups`, incluindo a preparação
+da atualização. A reserva na fila de banco é de pelo menos 11.100 segundos,
+acima do maior tempo de execução de 10.800 segundos. O serviço de notificações
+usa exclusivamente a fila `notifications`. Consulte [E-mail e alertas](MAIL.md)
+para interpretar os estados de envio.
 
 Pedidos manuais persistem a execução e enfileiram o dispatcher antes do
 redirect. Essa gravação curta não depende de callbacks de encerramento do

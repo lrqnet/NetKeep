@@ -116,20 +116,44 @@ export default function AuditIndex({ events }: { events: Paginator }) {
                                     })}
                                 </span>
                                 <div className="flex gap-2">
-                                    <Button asChild variant="outline" size="sm">
-                                        <Link
-                                            href={events.prev_page_url ?? '#'}
+                                    {events.prev_page_url ? (
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            size="sm"
+                                        >
+                                            <Link href={events.prev_page_url}>
+                                                {t('common.previous')}
+                                            </Link>
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled
                                         >
                                             {t('common.previous')}
-                                        </Link>
-                                    </Button>
-                                    <Button asChild variant="outline" size="sm">
-                                        <Link
-                                            href={events.next_page_url ?? '#'}
+                                        </Button>
+                                    )}
+                                    {events.next_page_url ? (
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            size="sm"
+                                        >
+                                            <Link href={events.next_page_url}>
+                                                {t('common.next')}
+                                            </Link>
+                                        </Button>
+                                    ) : (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled
                                         >
                                             {t('common.next')}
-                                        </Link>
-                                    </Button>
+                                        </Button>
+                                    )}
                                 </div>
                             </div>
                         )}

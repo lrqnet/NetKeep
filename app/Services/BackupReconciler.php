@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\CollectionRunStatus;
+use App\Enums\CollectionTrigger;
 use App\Enums\DeviceStatus;
 use App\Exceptions\GitRepositoryUnavailable;
 use App\Jobs\SendAlert;
@@ -11,6 +12,7 @@ use App\Models\CollectionRun;
 use App\Models\Device;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class BackupReconciler
 {
@@ -35,26 +37,28 @@ class BackupReconciler
                     $nodeStatus = is_array($node)
                         ? strtolower((string) (data_get($node, 'last.status') ?? data_get($node, 'status') ?? ''))
                         : '';
-                    $engineEndedAt = $this->engineEndedAt($node);
+                    $engineEndedAt = $this->engineTime($node, 'end');
+                    $engineStartedAt = $this->engineTime($node, 'start');
                     $running = $device->collectionRuns()
                         ->where('status', CollectionRunStatus::Running)
                         ->latest('id')
                         ->first();
+                    if ($running?->trigger === CollectionTrigger::Diagnostic) {
+                        continue;
+                    }
+                    $attempt = data_get($node, 'last.netkeep_run_uuid');
                     $belongsToRunning = $running
+                        && ($attempt === null || $attempt === $running->uuid)
                         && $engineEndedAt
                         && $running->started_at
-                        && $engineEndedAt->greaterThanOrEqualTo($running->started_at);
+                        && $engineEndedAt->greaterThanOrEqualTo($running->started_at)
+                        && (! $engineStartedAt || $engineStartedAt->greaterThanOrEqualTo($running->started_at));
 
-                    if ($belongsToRunning && in_array($nodeStatus, ['error', 'failed', 'no_connection'], true)) {
-                        if ($device->status !== DeviceStatus::Failing) {
+                    $failure = CollectionErrorClassifier::forStatus($nodeStatus);
+                    if ($belongsToRunning && $failure !== null) {
+                        if (app(CollectionRunService::class)->fail($running, $failure)) {
                             $failed++;
-                            SendAlert::dispatch('failure', 'netkeep.alerts.device_failed', ['device_id' => $device->id, 'device' => $device->name]);
                         }
-                        $device->update([
-                            'status' => DeviceStatus::Failing,
-                            'last_error' => __('netkeep.devices.collection_failed_safe'),
-                        ]);
-                        app(CollectionRunService::class)->fail($running, 'engine_failure');
 
                         continue;
                     }
@@ -85,39 +89,13 @@ class BackupReconciler
                         continue;
                     }
 
-                    $hadPrevious = $device->backupRuns()->whereNotNull('git_commit')->exists();
-                    $wasFailing = $device->status === DeviceStatus::Failing;
-                    BackupRun::query()->create([
-                        'device_id' => $device->id,
-                        'status' => 'completed',
-                        'started_at' => $latest['date'],
-                        'finished_at' => $latest['date'],
-                        'git_commit' => $latest['hash'],
-                        'changed' => $hadPrevious,
-                        'metadata' => ['subject' => $latest['subject'], 'author' => $latest['author']],
-                    ]);
-                    $device->update([
-                        'status' => DeviceStatus::Healthy,
-                        'last_backup_at' => $latest['date'],
-                        'last_success_at' => $latest['date'],
-                        'overdue_alerted_at' => null,
-                        'last_error' => null,
-                    ]);
-                    if ($running && Carbon::parse($latest['date'])->greaterThanOrEqualTo($running->started_at)) {
-                        app(CollectionRunService::class)->succeed($running);
-                    }
-                    $created++;
-
-                    if ($wasFailing) {
-                        $recovered++;
-                        SendAlert::dispatch('recovery', 'netkeep.alerts.device_recovered', ['device_id' => $device->id, 'device' => $device->name]);
-                    }
-                    if ($hadPrevious) {
-                        SendAlert::dispatch('change', 'netkeep.alerts.device_changed', [
-                            'device_id' => $device->id,
-                            'device' => $device->name,
-                            'git_commit' => $latest['hash'],
-                        ]);
+                    $latestDate = Carbon::parse($latest['date']);
+                    if ($running?->started_at && $latestDate->greaterThanOrEqualTo($running->started_at)) {
+                        $result = $this->recordCollectionResult($running, $latest, $latestDate);
+                        $created += $result['created'];
+                        $recovered += $result['recovered'];
+                    } elseif ($this->importCommit($device, $latest, $latestDate)) {
+                        $created++;
                     }
                 }
             });
@@ -128,8 +106,7 @@ class BackupReconciler
             ->where('started_at', '<=', now()->subMinute())
             ->chunkById(100, function ($runs): void {
                 foreach ($runs as $run) {
-                    $deadline = $run->started_at?->addSeconds($run->device->timeout + 60);
-                    if ($deadline?->isPast()) {
+                    if (CollectionDeadline::hasTimedOut($run)) {
                         app(CollectionRunService::class)->fail($run, 'collection_timelimit');
                     }
                 }
@@ -147,16 +124,17 @@ class BackupReconciler
         CarbonInterface $engineEndedAt,
         bool $failWhenMissing = true,
     ): array {
-        if ($running->status !== CollectionRunStatus::Running) {
+        if ($running->status !== CollectionRunStatus::Running || $running->trigger === CollectionTrigger::Diagnostic
+            || ! $running->started_at || $engineEndedAt->isBefore($running->started_at)) {
             return ['created' => 0, 'failed' => 0, 'recovered' => 0];
         }
         if (BackupRun::query()
             ->where('collection_run_id', $running->id)
             ->whereNotNull('git_commit')
             ->exists()) {
-            app(CollectionRunService::class)->succeed($running);
+            $recovered = app(CollectionRunService::class)->succeed($running, $engineEndedAt);
 
-            return ['created' => 0, 'failed' => 0, 'recovered' => 0];
+            return ['created' => 0, 'failed' => 0, 'recovered' => (int) $recovered];
         }
 
         try {
@@ -174,91 +152,115 @@ class BackupReconciler
             return ['created' => 0, 'failed' => $failWhenMissing ? 1 : 0, 'recovered' => 0];
         }
 
-        $result = $this->recordCollectionResult(
-            $running->device,
-            $running,
-            $latest,
-            $engineEndedAt,
-        );
-
-        return [
-            'created' => 1,
-            'failed' => 0,
-            'recovered' => $result['recovered'] ? 1 : 0,
-        ];
+        return $this->recordCollectionResult($running, $latest, $engineEndedAt);
     }
 
     /**
      * @param  array{hash:string,date:string,author:string,subject:string}  $latest
-     * @return array{recovered:bool}
+     * @return array{created:int,failed:int,recovered:int}
      */
     private function recordCollectionResult(
-        Device $device,
         CollectionRun $running,
         array $latest,
         CarbonInterface $engineEndedAt,
     ): array {
-        $latestDate = Carbon::parse($latest['date']);
-        $commitBelongsToRun = $running->started_at !== null
-            && $latestDate->greaterThanOrEqualTo($running->started_at);
-        $commitWasRecorded = BackupRun::query()
-            ->where('device_id', $device->id)
-            ->where('git_commit', $latest['hash'])
-            ->exists();
-        $hadPreviousCommit = $device->backupRuns()->whereNotNull('git_commit')->exists();
-        $changed = $commitBelongsToRun && ! $commitWasRecorded && $hadPreviousCommit;
-        $wasFailing = $device->status === DeviceStatus::Failing;
+        return DB::transaction(function () use ($running, $latest, $engineEndedAt): array {
+            $device = Device::withTrashed()->lockForUpdate()->findOrFail($running->device_id);
+            $locked = $device->collectionRuns()->lockForUpdate()->findOrFail($running->id);
+            if ($locked->status !== CollectionRunStatus::Running || $locked->trigger === CollectionTrigger::Diagnostic) {
+                return ['created' => 0, 'failed' => 0, 'recovered' => 0];
+            }
 
-        BackupRun::query()->updateOrCreate(
-            ['collection_run_id' => $running->id],
-            [
-                'device_id' => $device->id,
-                'status' => 'completed',
-                'started_at' => $running->started_at,
-                'finished_at' => $engineEndedAt,
-                'git_commit' => $latest['hash'],
-                'changed' => $changed,
-                'metadata' => array_filter([
-                    'subject' => $commitBelongsToRun ? $latest['subject'] : null,
-                    'author' => $commitBelongsToRun ? $latest['author'] : null,
-                    'engine_status' => 'success',
-                    'configuration_changed' => $commitBelongsToRun && ! $commitWasRecorded,
-                ], static fn (mixed $value): bool => $value !== null),
-            ],
-        );
-        $device->update([
-            'status' => DeviceStatus::Healthy,
-            'last_backup_at' => $engineEndedAt,
-            'last_success_at' => $engineEndedAt,
-            'overdue_alerted_at' => null,
-            'last_error' => null,
-        ]);
-        app(CollectionRunService::class)->succeed($running);
+            $commitBelongsToRun = $locked->started_at !== null
+                && Carbon::parse($latest['date'])->greaterThanOrEqualTo($locked->started_at);
+            if ($commitBelongsToRun && preg_match('/ from netkeep:([a-f0-9-]{36})$/D', $latest['subject'], $match)
+                && $match[1] !== $locked->uuid) {
+                return ['created' => 0, 'failed' => 0, 'recovered' => 0];
+            }
+            $commitWasRecorded = $device->backupRuns()->where('git_commit', $latest['hash'])->exists();
+            $changed = $commitBelongsToRun && ! $commitWasRecorded
+                && $device->backupRuns()->whereNotNull('git_commit')->exists();
 
-        if ($wasFailing) {
-            SendAlert::dispatch('recovery', 'netkeep.alerts.device_recovered', [
-                'device_id' => $device->id,
-                'device' => $device->name,
-            ]);
-        }
-        if ($changed) {
-            SendAlert::dispatch('change', 'netkeep.alerts.device_changed', [
-                'device_id' => $device->id,
-                'device' => $device->name,
-                'git_commit' => $latest['hash'],
-            ]);
-        }
+            BackupRun::query()->updateOrCreate(
+                ['collection_run_id' => $locked->id],
+                [
+                    'device_id' => $device->id,
+                    'status' => 'completed',
+                    'started_at' => $locked->started_at,
+                    'finished_at' => $engineEndedAt,
+                    'git_commit' => $latest['hash'],
+                    'changed' => $changed,
+                    'metadata' => array_filter([
+                        'subject' => $commitBelongsToRun ? $latest['subject'] : null,
+                        'author' => $commitBelongsToRun ? $latest['author'] : null,
+                        'engine_status' => 'success',
+                        'configuration_changed' => $commitBelongsToRun && ! $commitWasRecorded,
+                    ], static fn (mixed $value): bool => $value !== null),
+                ],
+            );
+            $recovered = app(CollectionRunService::class)->succeed($locked, $engineEndedAt);
+            if ($changed) {
+                $this->notifyChange($device, $latest['hash']);
+                app(ConfigurationChanges::class)->classify($device, $latest['hash'], Carbon::parse($latest['date']));
+            }
 
-        return ['recovered' => $wasFailing];
+            return ['created' => 1, 'failed' => 0, 'recovered' => (int) $recovered];
+        });
     }
 
-    private function engineEndedAt(mixed $node): ?CarbonInterface
+    /** @param  array{hash:string,date:string,author:string,subject:string}  $latest */
+    private function importCommit(Device $device, array $latest, CarbonInterface $date): bool
+    {
+        return DB::transaction(function () use ($device, $latest, $date): bool {
+            $locked = Device::withTrashed()->lockForUpdate()->findOrFail($device->id);
+            if (! $locked->enabled || $locked->trashed() || $locked->backupRuns()->where('git_commit', $latest['hash'])->exists()) {
+                return false;
+            }
+
+            $hadPrevious = $locked->backupRuns()->whereNotNull('git_commit')->exists();
+            $locked->backupRuns()->create([
+                'status' => 'completed',
+                'started_at' => $date,
+                'finished_at' => $date,
+                'git_commit' => $latest['hash'],
+                'changed' => $hadPrevious,
+                'metadata' => ['subject' => $latest['subject'], 'author' => $latest['author']],
+            ]);
+            // Only a verified run may resolve a failure. Replaying Git history is not a recovery.
+            if ($locked->status !== DeviceStatus::Failing
+                && (! $locked->last_success_at || $date->isAfter($locked->last_success_at))) {
+                $locked->update([
+                    'status' => DeviceStatus::Healthy,
+                    'last_backup_at' => $date,
+                    'last_success_at' => $date,
+                    'overdue_alerted_at' => null,
+                    'last_error' => null,
+                ]);
+            }
+            if ($hadPrevious) {
+                $this->notifyChange($locked, $latest['hash']);
+            }
+
+            return true;
+        });
+    }
+
+    private function notifyChange(Device $device, string $hash): void
+    {
+        SendAlert::dispatch('change', 'netkeep.alerts.device_changed', [
+            'device_id' => $device->id,
+            'device' => $device->name,
+            'git_commit' => $hash,
+        ])->afterCommit();
+    }
+
+    private function engineTime(mixed $node, string $field): ?CarbonInterface
     {
         if (! is_array($node)) {
             return null;
         }
 
-        $ended = data_get($node, 'last.end');
+        $ended = data_get($node, 'last.'.$field);
         if (! is_string($ended) || trim($ended) === '') {
             return null;
         }

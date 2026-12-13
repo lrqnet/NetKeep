@@ -73,7 +73,8 @@ class ReleaseDiscoveryService
                 $compatibility = $manualEligible ? $versionFamily : ReleaseCompatibility::Unsupported;
                 $automaticEligible = $versionFamily === ReleaseCompatibility::SameMajor
                     && $manualEligible
-                    && (bool) ($manifest['automatic_eligible'] ?? false);
+                    && ($manifest['automatic_eligible'] ?? null) === true
+                    && ($manifest['rollback_safe'] ?? null) === true;
                 $newNotification = $state->last_notified_version !== $candidate['version'];
 
                 $state->update([
@@ -86,8 +87,8 @@ class ReleaseDiscoveryService
                     'assets' => $candidate['assets'],
                     'manual_eligible' => $manualEligible,
                     'automatic_eligible' => $automaticEligible,
-                    'rollback_safe' => (bool) ($manifest['rollback_safe'] ?? false),
-                    'requires_host_steps' => (bool) ($manifest['requires_host_steps'] ?? true),
+                    'rollback_safe' => $manualEligible && ($manifest['rollback_safe'] ?? null) === true,
+                    'requires_host_steps' => ($manifest['requires_host_steps'] ?? null) !== false,
                     'estimated_downtime_seconds' => min(3600, max(30, (int) ($manifest['estimated_downtime_seconds'] ?? 300))),
                     'last_success_at' => now(),
                     'last_notified_version' => $newNotification ? $candidate['version'] : $state->last_notified_version,
@@ -207,16 +208,23 @@ class ReleaseDiscoveryService
      */
     private function manualEligible(array $manifest, string $candidate, string $current): bool
     {
-        if (ReleaseVersion::normalize($manifest['version'] ?? null) !== $candidate) {
+        if (($manifest['schema'] ?? null) !== 1
+            || ($manifest['requires_host_steps'] ?? null) !== false
+            || ! is_bool($manifest['automatic_eligible'] ?? null)
+            || ! is_bool($manifest['rollback_safe'] ?? null)
+            || ! is_string($manifest['version'] ?? null)
+            || ! is_string($manifest['minimum_source_version'] ?? null)
+            || ReleaseVersion::normalize($manifest['version']) !== $candidate) {
             return false;
         }
-        $minimum = ReleaseVersion::normalize($manifest['minimum_source_version'] ?? null);
-        $majors = array_map('intval', is_array($manifest['manual_source_majors'] ?? null) ? $manifest['manual_source_majors'] : []);
+        $minimum = ReleaseVersion::normalize($manifest['minimum_source_version']);
+        $majors = $manifest['manual_source_majors'] ?? null;
 
         return $minimum !== null
             && ReleaseVersion::compare($current, $minimum) >= 0
-            && in_array(ReleaseVersion::major($current), $majors, true)
-            && ! (bool) ($manifest['requires_host_steps'] ?? true);
+            && is_array($majors)
+            && array_is_list($majors)
+            && in_array(ReleaseVersion::major($current), $majors, true);
     }
 
     private function trustedAssetUrl(mixed $url): bool

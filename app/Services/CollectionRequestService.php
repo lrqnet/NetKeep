@@ -24,7 +24,11 @@ class CollectionRequestService
         bool $rejectActive = false,
     ): CollectionRun {
         $run = DB::transaction(function () use ($device, $trigger, $requester, $force, $attempt, $parent, $scheduledFor, $rejectActive): CollectionRun {
-            $locked = Device::query()->lockForUpdate()->findOrFail($device->id);
+            // A busy device stays due for the next tick instead of holding up the entire fleet.
+            $lock = $trigger === CollectionTrigger::Scheduled && DB::getDriverName() === 'pgsql'
+                ? 'for update skip locked'
+                : true;
+            $locked = Device::query()->lock($lock)->findOrFail($device->id);
             $this->ensureCollectable($locked);
 
             $pending = $locked->collectionRuns()
@@ -77,7 +81,12 @@ class CollectionRequestService
                 'cooldown_until' => $status === CollectionRunStatus::Cooldown ? $scheduledFor : null,
             ]);
 
-            if ($trigger === CollectionTrigger::Manual) {
+            if ($trigger === CollectionTrigger::Scheduled) {
+                $jitter = random_int(0, CollectionDeadline::jitterLimit($locked));
+                $locked->forceFill([
+                    'next_collection_at' => now()->addSeconds($locked->backup_interval + $jitter),
+                ])->save();
+            } elseif ($trigger === CollectionTrigger::Manual) {
                 $locked->forceFill([
                     'manual_cooldown_until' => now()->addSeconds(
                         (int) config('netkeep.collections.manual_cooldown', 300),

@@ -4,25 +4,134 @@ O NetKeep segue SemVer, detecta releases estáveis oficiais no máximo uma vez
 por hora e separa a consulta de versões da instalação. A detecção funciona sem
 socket Docker e sem depender do agente de atualização.
 
-## Atualização manual para instalações sem updater
+## Atualização da v1.0.13 para a v1.1.0
 
-Instalações v1.0.0 e v1.0.1 ainda não possuem o updater integrado. Faça uma
-última atualização manual diretamente para v1.0.13:
+O administrador do host pode preparar o updater para o proprietário concluir
+a atualização pelo painel ou fazer toda a migração pelo terminal. Escolha
+um dos procedimentos após a publicação dos artefatos assinados. A descoberta
+pública mantém o botão bloqueado porque o updater da v1.0.13 exige PostgreSQL
+18.4 e desconhece os novos workers. A transição para a v1.1.0 exige início
+manual e não permite rollback automático.
+
+Instalações mais antigas devem primeiro seguir o
+[guia da v1.0.13](https://github.com/lrqnet/NetKeep/blob/v1.0.13/docs/UPGRADE.md).
+
+### Antes de começar
+
+Reserve uma janela de manutenção e aguarde o término das coletas e backups.
+Use o diretório, o nome do projeto Compose e as variáveis de portas da
+instalação atual. Os exemplos usam `/opt/netkeep`. Se o projeto tiver outro
+nome, exporte o valor correto de `COMPOSE_PROJECT_NAME` antes de iniciar.
+Confirme espaço livre e um destino de backup habilitado.
 
 ```bash
-cd /opt/netkeep
-docker compose exec app php artisan netkeep:backup
-curl -fsSLo compose.yaml.next https://github.com/lrqnet/NetKeep/releases/download/v1.0.13/compose.yaml
-docker compose -f compose.yaml.next config --quiet
-mv compose.yaml.next compose.yaml
-docker compose pull
-docker compose up -d --wait --remove-orphans
-docker compose ps
+cd /opt/netkeep && docker compose -f compose.yaml exec app php artisan netkeep:backup
 ```
 
-O Compose preserva volumes e portas configuradas. `init` e `database-init`
-devem terminar com `Exited (0)`; os demais serviços, incluindo `updater`,
-devem permanecer ativos ou saudáveis. Não use `docker compose down -v`.
+Guarde uma cópia criptografada fora do host e confirme que pode
+[restaurá-la](RESTORE.md). Preserve também o Compose original. Verifique a
+versão atual e confirme que não há atualização ou recuperação pendente.
+Use Bash, curl, jq, Cosign, sha256sum e Docker com Compose.
+
+### Opção 1. Preparar no host e concluir pelo painel
+
+Use o diretório físico da instalação oficial v1.0.13 com o `compose.yaml`
+original da release, sem arquivos de sobreposição ou perfis adicionais.
+O preparador exige Docker local por socket Unix. A conta que o executa
+precisa de acesso ao Docker, equivalente a acesso root no host. Verifique a
+assinatura do script antes de executá-lo. A opção `--backup-confirmed` confirma
+que você já validou a cópia externa e sua recuperação.
+
+```bash
+(
+  set -euo pipefail
+  cd -P /opt/netkeep
+  base='https://github.com/lrqnet/NetKeep/releases/download/v1.1.0'
+  stage="$(mktemp -d)"
+  trap 'rm -rf -- "$stage"' EXIT
+  for file in prepare-panel-update.sh prepare-panel-update.sigstore.json; do
+    curl -q --proto '=https' --proto-redir '=https' -fsSL --max-time 60 \
+      -o "$stage/$file" "$base/$file"
+  done
+  cosign verify-blob \
+    --certificate-identity='https://github.com/lrqnet/NetKeep/.github/workflows/release.yml@refs/tags/v1.1.0' \
+    --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
+    --bundle "$stage/prepare-panel-update.sigstore.json" "$stage/prepare-panel-update.sh"
+  bash "$stage/prepare-panel-update.sh" --backup-confirmed
+)
+```
+
+O script confere o projeto, a versão de origem, as assinaturas dos dois
+manifestos, o hash do Compose e os digests das imagens. Ele substitui apenas o
+contêiner `updater`, verifica sua imagem e seu sinal de atividade e solicita à
+aplicação uma consulta ao catálogo preparado da v1.1.0. Essa consulta pode
+gerar um alerta de nova versão. O painel continua na v1.0.13 e os arquivos
+`compose.yaml` e `.env` permanecem intactos durante a preparação.
+
+1. Após o sucesso do script, entre como proprietário e abra **Atualizações**.
+   Recarregue a página se já estiver aberta. Confira o destino v1.1.0.
+2. Selecione **Atualizar agora** e confirme sua senha. Acompanhe a operação
+   até o resultado final. O painel cria um snapshot local antes da migração.
+3. Faça as verificações descritas em **Conferência e recuperação**.
+
+Até iniciar a operação, evite **Verificar agora** e `docker compose up`.
+A consulta manual ou horária pode recuperar a política pública e bloquear
+o botão novamente. Recriar a pilha com o Compose antigo pode reinstalar o
+agente anterior. Se isso ocorrer antes do início da operação, repita a
+preparação. Se houver erro de assinatura, de imagem ou de saúde, interrompa
+o procedimento e investigue a causa antes de prosseguir.
+
+### Opção 2. Atualizar inteiramente pelo terminal
+
+Este procedimento usa o manifesto público e dispensa o preparador. Os
+comandos usam apenas `compose.yaml`. Se a instalação usa arquivos adicionais
+ou perfis próprios, revise o conjunto completo e valide as adaptações antes
+de prosseguir. Não inicie a migração pelo terminal com uma operação do painel
+em andamento.
+
+```bash
+(
+  set -euo pipefail
+  cd /opt/netkeep
+  base='https://github.com/lrqnet/NetKeep/releases/download/v1.1.0'
+  stage="$(mktemp -d ./.upgrade-XXXXXXXX)"
+  curl -fsSLo "$stage/compose.yaml" https://github.com/lrqnet/NetKeep/releases/download/v1.1.0/compose.yaml
+  curl -fsSLo "$stage/manifest.json" "$base/update-manifest.json"
+  curl -fsSLo "$stage/bundle.json" "$base/update-manifest.sigstore.json"
+  cosign verify-blob \
+    --certificate-identity='https://github.com/lrqnet/NetKeep/.github/workflows/release.yml@refs/tags/v1.1.0' \
+    --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
+    --bundle "$stage/bundle.json" "$stage/manifest.json"
+  digest="sha256:$(sha256sum "$stage/compose.yaml" | cut -d' ' -f1)"
+  jq -es --arg digest "$digest" 'length == 1 and (.[0] | .schema == 1 and .version == "1.1.0" and
+    .requires_host_steps == true and .compose_sha256 == $digest)' "$stage/manifest.json"
+  unset COMPOSE_FILE COMPOSE_PROFILES
+  export NETKEEP_IMAGE='' NETKEEP_OXIDIZED_IMAGE='' NETKEEP_UPDATER_IMAGE=''
+  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" config --quiet
+  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" --profile '*' config --images | sort -u > "$stage/images"
+  jq -r '.images[]' "$stage/manifest.json" | sort -u > "$stage/signed-images"
+  diff -u "$stage/signed-images" "$stage/images"
+  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" pull
+  cp -p compose.yaml "$stage/compose.previous.yaml"
+  docker compose --project-directory "$PWD" -f compose.yaml stop scheduler worker oxidized sandbox app
+  mv "$stage/compose.yaml" compose.yaml
+  docker compose --project-directory "$PWD" -f compose.yaml up -d --wait
+  docker compose --project-directory "$PWD" -f compose.yaml ps --all
+)
+```
+
+### Conferência e recuperação
+
+Nas duas opções, consulte `docker compose -f compose.yaml ps --all`.
+Os serviços `init` e `database-init` devem terminar com código zero. Confirme
+a versão no painel, o funcionamento de PostgreSQL, app, Oxidized, sandbox,
+scheduler, updater e dos workers `worker`, `backup-worker` e
+`notification-worker`. Valide o acesso ao histórico, uma coleta de teste e
+um novo backup. Em caso de falha, preserve os volumes, o backup externo e,
+quando disponíveis, o snapshot e o diretório de conferência da migração.
+Siga o [guia de restauração](RESTORE.md) antes de
+reabrir o acesso. Não use `docker compose down -v` nem restaure somente o
+Compose anterior depois de migrar os dados.
 
 ## Atualizações pelo painel
 
@@ -37,7 +146,7 @@ A partir da v1.0.2, **Atualizações** permite:
   instalada, por dias e janela no fuso da empresa.
 
 Toda operação cria antes um snapshot completo local e criptografado. Um destino
-local ou S3 pode receber uma cópia adicional. Os três snapshots de atualização
+local, S3 ou Google Drive pode receber uma cópia adicional. Os três snapshots de atualização
 mais recentes são mantidos; o snapshot de uma falha é preservado.
 
 Atualizações major são apenas manuais, exigem digitar a versão de destino e só
@@ -57,9 +166,20 @@ recebe, com filesystem somente leitura, capabilities removidas, sem rede e com
 limites de memória e processos. Atualizações automáticas ficam desligadas até o
 proprietário reautenticar e aceitar explicitamente esse risco.
 
-Quando o manifesto permite rollback e o health check falha, o Compose anterior
-é restaurado automaticamente. Caso contrário, a operação entra em
-`recovery_required`; preserve volumes e snapshot e siga o guia de restauração.
+A partir da v1.1.0, uma atualização pelo painel exige autorização explícita
+do manifesto. Para execução automática, a política também deve permitir
+rollback seguro e manter a mesma versão principal. Falhas interrompem novas
+tentativas automáticas para o mesmo destino.
+
+Na aplicação, o agente interrompe os serviços que podem escrever nos dados.
+Se essa etapa falhar, só tenta o Compose anterior quando o manifesto autoriza
+rollback. O retorno de imagens não desfaz migrações. Uma instância temporária
+do updater supervisiona a substituição do agente. O sucesso exige uma nova
+instância saudável, as imagens esperadas, a versão correta e todos os serviços
+ativos com health check aprovado. Em caso de falha nessa confirmação ou de
+rollback inseguro ou malsucedido, o estado passa a `recovery_required`.
+Preserve volumes e snapshot e siga o [guia de restauração](RESTORE.md).
+Dispense o status somente depois de recuperar e verificar o ambiente.
 
 ## Integrações de inventário na v1.0.8
 
@@ -69,8 +189,9 @@ origem externa, inclusive respostas, detalhes de transporte e tokens, não são
 persistidos no estado da fonte, na auditoria ou na interface.
 
 Antes de repetir uma sincronização, revise conectividade, token e permissões
-da fonte. A configuração e os dispositivos já importados são preservados; a
-falha não cria nem aprova equipamentos parcialmente.
+da fonte. No código em desenvolvimento, todas as páginas são validadas antes
+da gravação, e as alterações de uma sincronização usam uma transação de banco.
+Equipamentos importados não são aprovados automaticamente.
 
 ## Mudanças de coleta e histórico na v1.0.7
 

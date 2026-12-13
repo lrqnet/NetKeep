@@ -50,13 +50,11 @@ class SetupController extends Controller
         ]);
 
         try {
-            $requestHost = $request->getHost();
-            $requestHost = str_contains($requestHost, ':') ? "[{$requestHost}]" : $requestHost;
             $canonicalUrl = filled($validated['canonical_url'] ?? null)
                 ? $canonicalUrls->normalize((string) $validated['canonical_url'])
                 : (filled($validated['domain'] ?? null)
                     ? 'https://'.strtolower((string) $validated['domain'])
-                    : $canonicalUrls->normalize('https://'.$requestHost));
+                    : $canonicalUrls->normalize('https://'.$request->getHost()));
         } catch (\InvalidArgumentException) {
             return back()->withErrors(['canonical_url' => __('netkeep.system.canonical_url_origin_only')]);
         }

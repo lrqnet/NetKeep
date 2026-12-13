@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 
-FROM golang:1.27.3-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb AS tools-build
+FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS tools-build
 WORKDIR /src/reporter
 COPY oxidized-reporter/go.mod oxidized-reporter/main.go ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /netkeep-oxidized-reporter .
@@ -8,7 +8,7 @@ WORKDIR /src/controller
 COPY sandbox-controller/go.mod sandbox-controller/main.go ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /netkeep-sandbox-controller .
 
-FROM oxidized/oxidized:0.37.0@sha256:07d8d7d669bb210b1100d121bbe214a3d64d621b1768f8f2179a1508a772541e AS runtime
+FROM oxidized/oxidized:0.38.1@sha256:bc73a214316c18ab50a3021a34ab99eb72eb9845e13f0e7513f459546d411fc6 AS runtime
 
 USER root
 
@@ -21,21 +21,16 @@ RUN apt-get update \
 
 # FTD requires rubyzip. Verify the immutable gem before installing it locally.
 RUN cd /tmp \
-    && gem fetch rubyzip --version 3.7.0 \
-    && echo '65c19294da75297a939006f3516deacc33185fbd721ff1954f7a231db6d3e121  rubyzip-3.7.0.gem' | sha256sum -c - \
-    && gem install --local rubyzip-3.7.0.gem --no-document --ignore-dependencies \
-    && rm rubyzip-3.7.0.gem
+    && gem fetch rubyzip --version 3.7.1 \
+    && echo '483aa0f698822a290c0edf2aee6f41bc80870878cb5cd74af03b48d006c85e9e  rubyzip-3.7.1.gem' | sha256sum -c - \
+    && gem install --local rubyzip-3.7.1.gem --no-document --ignore-dependencies \
+    && rm rubyzip-3.7.1.gem
 
-COPY docker/oxidized/upstream /tmp/oxidized-backports
-COPY docker/oxidized/upstream.json docker/oxidized/LICENSE /usr/local/share/netkeep-oxidized/
-RUN --network=none ruby -rjson -rdigest -rfileutils -e '\
-    root = Gem::Specification.find_by_name("oxidized").full_gem_path; \
-    manifest = JSON.parse(File.read("/usr/local/share/netkeep-oxidized/upstream.json")); \
-    manifest.fetch("files").each do |path, sha|; \
-      source = "/tmp/oxidized-backports/#{path}"; \
-      abort "Invalid backport checksum: #{path}" unless Digest::SHA256.file(source).hexdigest == sha; \
-      FileUtils.cp(source, "#{root}/#{path}"); \
-    end; FileUtils.rm_rf("/tmp/oxidized-backports")'
+COPY docker/oxidized/upstream.json docker/oxidized/LICENSE docker/oxidized/verify.rb /usr/local/share/netkeep-oxidized/
+COPY docker/oxidized/netkeep_adapter.rb docker/oxidized/production.rb docker/oxidized/sandbox.rb /usr/local/share/netkeep-oxidized/
+RUN --network=none ruby /usr/local/share/netkeep-oxidized/verify.rb \
+    && ruby /usr/local/share/netkeep-oxidized/sandbox.rb --version \
+    && ruby /usr/local/share/netkeep-oxidized/production.rb --version
 
 COPY --from=tools-build /netkeep-oxidized-reporter /usr/local/bin/netkeep-oxidized-reporter
 COPY --from=tools-build /netkeep-sandbox-controller /usr/local/bin/netkeep-sandbox-controller
@@ -48,7 +43,7 @@ LABEL org.opencontainers.image.title="NetKeep Oxidized" \
 USER 30000:30000
 
 ENTRYPOINT ["/usr/bin/dumb-init", "--"]
-CMD ["oxidized"]
+CMD ["ruby", "/usr/local/share/netkeep-oxidized/production.rb"]
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["ruby", "-rnet/http", "-e", "u=URI('http://localhost:8888/nodes.json');r=Net::HTTP::Get.new(u);r['Host']='oxidized';exit(Net::HTTP.start(u.host,u.port){|h|h.request(r)}.is_a?(Net::HTTPSuccess) ? 0 : 1)"]
 
 # Development dependencies and fixtures never enter the published runtime.

@@ -60,7 +60,7 @@ class RestoreRequestTest extends TestCase
 
         $this->actingAs($owner)
             ->withSession(['auth.password_confirmed_at' => time()])
-            ->post('/restore', [
+            ->post('http://localhost/restore', [
                 'archive' => UploadedFile::fake()->createWithContent('backup.nkb', 'encrypted archive'),
                 'password' => 'restore-password-example',
             ])

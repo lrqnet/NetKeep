@@ -6,15 +6,28 @@ use App\Enums\CollectionRunStatus;
 use App\Enums\CollectionTrigger;
 use App\Enums\DeviceApprovalStatus;
 use App\Enums\DeviceStatus;
+use App\Jobs\SendAlert;
 use App\Models\CollectionRun;
+use App\Models\Device;
+use Carbon\CarbonInterface;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CollectionRunService
 {
     public function dispatch(CollectionRun $run): void
     {
+        if ($run->status !== CollectionRunStatus::Dispatched) {
+            return;
+        }
         app(CollectionRunEventService::class)->record($run, 'target_validation_started');
         $device = $run->device;
+        if (! $device->enabled || $device->trashed() || $device->approval_status !== DeviceApprovalStatus::Approved) {
+            $this->cancel($run, 'device_not_collectable');
+
+            return;
+        }
         if (
             ! app(DeviceApprovalService::class)->isCurrent($device)
             || ! app(DeviceSafetyPolicy::class)->allows($device)
@@ -37,18 +50,6 @@ class CollectionRunService
                     $device->hostname ?: $device->ip_address,
                     $device->port,
                 );
-                if (! hash_equals((string) $device->ssh_host_key_fingerprint, (string) $scan['fingerprint'])) {
-                    app(DeviceApprovalService::class)->invalidate($device, DeviceApprovalStatus::HostKeyChanged);
-                    app(KnownHostsWriter::class)->write();
-                    $this->cancel($run, 'ssh_host_key_changed');
-
-                    return;
-                }
-                app(CollectionRunEventService::class)->record(
-                    $run,
-                    'ssh_validation_passed',
-                    context: ['fingerprint_verified' => true],
-                );
             }
         } catch (\Throwable) {
             app(DeviceApprovalService::class)->invalidate($device);
@@ -58,19 +59,36 @@ class CollectionRunService
             return;
         }
 
-        $accepted = DB::transaction(function () use ($run): bool {
-            $locked = CollectionRun::query()->with('device')->lockForUpdate()->findOrFail($run->id);
+        if (isset($scan)) {
+            if (! hash_equals((string) $device->ssh_host_key_fingerprint, (string) $scan['fingerprint'])) {
+                app(DeviceApprovalService::class)->hostKeyChanged($device);
+                $this->cancel($run, 'ssh_host_key_changed');
+                app(KnownHostsWriter::class)->write();
+
+                return;
+            }
+            app(CollectionRunEventService::class)->record(
+                $run,
+                'ssh_validation_passed',
+                context: ['fingerprint_verified' => true],
+            );
+        }
+
+        $accepted = DB::transaction(function () use ($run, $device): bool {
+            $current = Device::withTrashed()->lockForUpdate()->findOrFail($device->id);
+            $locked = $current->collectionRuns()->lockForUpdate()->findOrFail($run->id);
+
+            if ($locked->status !== CollectionRunStatus::Dispatched) {
+                return false;
+            }
 
             if (
-                $locked->status !== CollectionRunStatus::Dispatched
-                || ! $locked->device->enabled
-                || $locked->device->approval_status !== DeviceApprovalStatus::Approved
+                ! $current->enabled || $current->trashed()
+                || $current->approval_status !== DeviceApprovalStatus::Approved
+                || $current->approval_fingerprint !== $device->approval_fingerprint
+                || $current->ssh_host_key_fingerprint !== $device->ssh_host_key_fingerprint
             ) {
-                $locked->update([
-                    'status' => CollectionRunStatus::Cancelled,
-                    'finished_at' => now(),
-                    'error_code' => 'device_not_collectable',
-                ]);
+                $this->cancel($locked, 'device_not_collectable');
 
                 return false;
             }
@@ -78,26 +96,24 @@ class CollectionRunService
             $locked->update([
                 'status' => CollectionRunStatus::Running,
                 'started_at' => now(),
-                'engine_reference' => $locked->device->uuid,
+                'engine_reference' => $current->uuid,
             ]);
 
             return true;
         });
 
         if (! $accepted) {
-            app(CollectionRunEventService::class)->record(
-                $run->refresh(),
-                'cancelled',
-                level: 'warning',
-                context: ['error_code' => 'device_not_collectable'],
-            );
-
             return;
         }
 
         app(CollectionRunEventService::class)->record($run->refresh(), 'started');
 
-        if (! app(OxidizedClient::class)->collect($run->device->uuid)) {
+        try {
+            $collected = app(OxidizedClient::class)->collect($run->device->uuid, $run->uuid);
+        } catch (ConnectionException) {
+            $collected = false;
+        }
+        if (! $collected) {
             $this->fail($run->refresh(), 'engine_failure');
 
             return;
@@ -105,10 +121,12 @@ class CollectionRunService
         app(CollectionRunEventService::class)->record($run->refresh(), 'engine_accepted');
     }
 
-    public function succeed(CollectionRun $run): void
+    /** Returns whether a production incident was resolved. */
+    public function succeed(CollectionRun $run, ?CarbonInterface $verifiedAt = null): bool
     {
-        $succeeded = DB::transaction(function () use ($run): bool {
-            $locked = CollectionRun::query()->with('device')->lockForUpdate()->findOrFail($run->id);
+        return DB::transaction(function () use ($run, $verifiedAt): bool {
+            $device = Device::withTrashed()->lockForUpdate()->findOrFail($run->device_id);
+            $locked = $device->collectionRuns()->lockForUpdate()->findOrFail($run->id);
             if ($locked->status !== CollectionRunStatus::Running) {
                 return false;
             }
@@ -118,29 +136,40 @@ class CollectionRunService
                 'finished_at' => now(),
                 'error_code' => null,
             ]);
-            if ($locked->trigger !== CollectionTrigger::Diagnostic) {
-                $locked->device->update([
+            app(CollectionRunEventService::class)->record($locked, 'success');
+            $recovered = false;
+            if ($locked->trigger !== CollectionTrigger::Diagnostic && $device->enabled && ! $device->trashed()) {
+                $recovered = $device->status === DeviceStatus::Failing;
+                $device->update([
                     'status' => DeviceStatus::Healthy,
                     'consecutive_failures' => 0,
                     'last_error' => null,
+                    'last_backup_at' => $verifiedAt ?? now(),
+                    'last_success_at' => $verifiedAt ?? now(),
+                    'overdue_alerted_at' => null,
                 ]);
+                if ($recovered) {
+                    SendAlert::dispatch('recovery', 'netkeep.alerts.device_recovered', [
+                        'device_id' => $device->id, 'device' => $device->name,
+                    ])->afterCommit();
+                }
             }
+            app(CollectionOrchestrator::class)->refillAfterCommit();
 
-            return true;
+            return $recovered;
         });
-        if ($succeeded) {
-            app(CollectionRunEventService::class)->record($run->refresh(), 'success');
-        }
     }
 
+    /** Returns whether a new production incident was opened. */
     public function fail(
         CollectionRun $run,
         string $errorCode,
         ?string $technicalMessage = null,
         bool $recordEvent = true,
-    ): void {
-        $failed = DB::transaction(function () use ($run, $errorCode): bool {
-            $locked = CollectionRun::query()->with('device')->lockForUpdate()->findOrFail($run->id);
+    ): bool {
+        return DB::transaction(function () use ($run, $errorCode, $technicalMessage, $recordEvent): bool {
+            $device = Device::withTrashed()->lockForUpdate()->findOrFail($run->device_id);
+            $locked = $device->collectionRuns()->lockForUpdate()->findOrFail($run->id);
             if (! in_array($locked->status, [CollectionRunStatus::Running, CollectionRunStatus::Dispatched], true)) {
                 return false;
             }
@@ -150,42 +179,54 @@ class CollectionRunService
                 'finished_at' => now(),
                 'error_code' => $errorCode,
             ]);
-            if ($locked->trigger === CollectionTrigger::Diagnostic) {
-                return true;
+            if ($recordEvent) {
+                app(CollectionRunEventService::class)->record(
+                    $locked,
+                    'failure',
+                    level: 'error',
+                    technicalMessage: $technicalMessage,
+                    context: ['error_code' => $errorCode],
+                );
+            }
+            if ($locked->trigger === CollectionTrigger::Diagnostic || $device->trashed() || ! $device->enabled) {
+                app(CollectionOrchestrator::class)->refillAfterCommit();
+
+                return false;
             }
 
-            $locked->device->increment('consecutive_failures');
-            $locked->device->update([
+            $newIncident = $device->status !== DeviceStatus::Failing;
+            $device->update([
+                'consecutive_failures' => $device->consecutive_failures + 1,
                 'status' => DeviceStatus::Failing,
                 'last_error' => __('netkeep.devices.collection_failed_safe'),
             ]);
+            if ($newIncident) {
+                SendAlert::dispatch('failure', 'netkeep.alerts.device_failed', [
+                    'device_id' => $device->id, 'device' => $device->name,
+                ])->afterCommit();
+            }
 
             $delays = config('netkeep.collections.retry_delays', [60, 300, 900]);
             $delay = $delays[$locked->attempt - 1] ?? null;
-            if ($delay === null) {
-                return true;
+            if ($delay !== null && $device->approval_status === DeviceApprovalStatus::Approved) {
+                try {
+                    app(CollectionRequestService::class)->request(
+                        $device,
+                        CollectionTrigger::Retry,
+                        attempt: $locked->attempt + 1,
+                        parent: $locked,
+                        scheduledFor: now()->addSeconds((int) $delay),
+                    );
+                } catch (ValidationException) {
+                    // A rejected retry must not roll back the completed attempt.
+                    app(DeviceApprovalService::class)->invalidate($device);
+                    DB::afterCommit(fn () => app(KnownHostsWriter::class)->write());
+                }
             }
+            app(CollectionOrchestrator::class)->refillAfterCommit();
 
-            app(CollectionRequestService::class)->request(
-                $locked->device,
-                CollectionTrigger::Retry,
-                attempt: $locked->attempt + 1,
-                parent: $locked,
-                scheduledFor: now()->addSeconds((int) $delay),
-            );
-
-            return true;
+            return $newIncident;
         });
-
-        if ($failed && $recordEvent) {
-            app(CollectionRunEventService::class)->record(
-                $run->refresh(),
-                'failure',
-                level: 'error',
-                technicalMessage: $technicalMessage,
-                context: ['error_code' => $errorCode],
-            );
-        }
     }
 
     public function cancel(CollectionRun $run, string $errorCode): void
@@ -200,6 +241,7 @@ class CollectionRunService
                 'updated_at' => now(),
             ]);
         if ($cancelled > 0) {
+            app(CollectionOrchestrator::class)->refillAfterCommit();
             app(CollectionRunEventService::class)->record(
                 $run->refresh(),
                 'cancelled',

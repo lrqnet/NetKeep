@@ -1,16 +1,30 @@
 name: netkeep
 
 x-netkeep-image: &netkeep-image
-    image: ${NETKEEP_IMAGE:-docker.io/lrqnet/netkeep:1.0.13}
+    image: ${NETKEEP_IMAGE:-docker.io/lrqnet/netkeep:1.1.0}
 
 x-netkeep-environment: &netkeep-environment
     APP_ENV: production
     APP_DEBUG: 'false'
+    NETKEEP_LAB_PANOS_API: ${NETKEEP_LAB_PANOS_API:-false}
+    NETKEEP_LAB_PANOS_API_IPS: ${NETKEEP_LAB_PANOS_API_IPS:-}
     DB_CONNECTION: pgsql
     DB_HOST: postgres
     DB_PORT: '5432'
     DB_DATABASE: netkeep
     DB_USERNAME: netkeep
+    MAIL_MAILER: ${MAIL_MAILER:-log}
+    MAIL_REQUIRE_TLS: ${MAIL_REQUIRE_TLS:-true}
+    RESEND_API_KEY: ${RESEND_API_KEY:-}
+    SENDGRID_API_KEY: ${SENDGRID_API_KEY:-}
+    MANDRILL_API_KEY: ${MANDRILL_API_KEY:-}
+    MAIL_HOST: ${MAIL_HOST:-127.0.0.1}
+    MAIL_PORT: ${MAIL_PORT:-2525}
+    MAIL_SCHEME: ${MAIL_SCHEME:-}
+    MAIL_USERNAME: ${MAIL_USERNAME:-}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
+    MAIL_FROM_NAME: ${MAIL_FROM_NAME:-NetKeep}
     OXIDIZED_URL: http://oxidized:8888
     OXIDIZED_SANDBOX_URL: http://sandbox:8888
     OXIDIZED_SANDBOX_CONTROL_URL: http://sandbox:8890
@@ -56,7 +70,7 @@ services:
         network_mode: none
 
     postgres:
-        image: postgres:18.4-bookworm@sha256:882236b897e39051d2368c5ccc6cda944904723506b2dfc97f2a8f5bc9afa382
+        image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
         restart: unless-stopped
         read_only: true
         pids_limit: 256
@@ -183,7 +197,7 @@ services:
             - device_access
             - egress
 
-    worker:
+    worker: &netkeep-worker
         <<: *netkeep-image
         command: ['/usr/local/bin/worker.sh']
         restart: unless-stopped
@@ -216,6 +230,30 @@ services:
             - internal
             - sandbox_internal
             - device_access
+            - egress
+
+    backup-worker:
+        <<: *netkeep-worker
+        environment:
+            <<: *netkeep-environment
+            NETKEEP_QUEUE: backups
+        networks:
+            - internal
+            - egress
+
+    notification-worker:
+        <<: *netkeep-worker
+        environment:
+            <<: *netkeep-environment
+            NETKEEP_QUEUE: notifications
+        mem_limit: 384m
+        volumes:
+            - netkeep_secrets:/run/netkeep-secrets:ro
+            - netkeep_storage:/app/storage
+            - restore_inbox:/var/lib/netkeep/restore-inbox:ro
+            - netkeep_cache:/app/bootstrap/cache
+        networks:
+            - internal
             - egress
 
     scheduler:
@@ -251,7 +289,7 @@ services:
             - egress
 
     oxidized:
-        image: ${NETKEEP_OXIDIZED_IMAGE:-docker.io/lrqnet/netkeep-oxidized:0.37.0-r10}
+        image: ${NETKEEP_OXIDIZED_IMAGE:-docker.io/lrqnet/netkeep-oxidized:0.38.1-r1}
         user: '30000:30000'
         restart: unless-stopped
         read_only: true
@@ -287,7 +325,7 @@ services:
             - device_access
 
     sandbox:
-        image: ${NETKEEP_OXIDIZED_IMAGE:-docker.io/lrqnet/netkeep-oxidized:0.37.0-r10}
+        image: ${NETKEEP_OXIDIZED_IMAGE:-docker.io/lrqnet/netkeep-oxidized:0.38.1-r1}
         command: ['/usr/local/bin/netkeep-sandbox-controller']
         user: '30000:30000'
         restart: unless-stopped
@@ -364,7 +402,7 @@ services:
             - internal
 
     updater:
-        image: ${NETKEEP_UPDATER_IMAGE:-docker.io/lrqnet/netkeep-updater:1.0.13}
+        image: ${NETKEEP_UPDATER_IMAGE:-docker.io/lrqnet/netkeep-updater:1.1.0}
         restart: unless-stopped
         group_add:
             - '20000'

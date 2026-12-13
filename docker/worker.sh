@@ -20,7 +20,7 @@ while true; do
         continue
     fi
 
-    php artisan queue:work --sleep=3 --tries=3 --max-time=300 &
+    php artisan queue:work --sleep=3 --tries=3 --max-time=300 --queue="${NETKEEP_QUEUE:-default}" &
     worker_pid=$!
 
     while kill -0 "$worker_pid" 2>/dev/null; do

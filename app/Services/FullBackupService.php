@@ -5,13 +5,14 @@ namespace App\Services;
 use App\Enums\BackupDestinationRunStatus;
 use App\Models\BackupArchive;
 use App\Models\BackupDestination;
+use Fiber;
+use Generator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
-use Symfony\Component\Process\InputStream;
 use Symfony\Component\Process\Process;
 
 class FullBackupService
@@ -19,6 +20,7 @@ class FullBackupService
     public function __construct(
         private readonly BackupCrypto $crypto,
         private readonly SafeHttpClient $http,
+        private readonly GoogleDriveClient $googleDrive,
     ) {}
 
     public function create(BackupDestination $destination): BackupArchive
@@ -78,7 +80,7 @@ class FullBackupService
             }
 
             $path = 'netkeep/'.now()->format('Y/m')."/netkeep-{$uuid}.v2.{$extension}";
-            $this->upload($destination, $staging, $path);
+            $path = $this->upload($destination, $staging, $path);
             $archive->update([
                 'status' => 'completed',
                 'path' => $path,
@@ -205,29 +207,54 @@ class FullBackupService
             throw new RuntimeException('age_recipient_invalid');
         }
         $temporary = $target.'.partial';
-        $input = new InputStream;
+        $input = $this->ageInput($producer);
         $process = new Process(['age', '--recipient', $recipient, '--output', $temporary, '-']);
         $process->setInput($input);
         $process->setTimeout(7200);
         $process->disableOutput();
-        $process->start();
+        $file = @fopen($temporary, 'xb');
+        if ($file === false) {
+            throw new RuntimeException('age_encryption_failed');
+        }
+        fclose($file);
         try {
-            $manifestChecksum = $producer(fn (string $chunk) => $input->write($chunk));
-            $input->close();
-            if ($process->wait() !== 0 || ! rename($temporary, $target)) {
+            if (! chmod($temporary, 0600) || $process->run() !== 0 || $input->valid()
+                || ! is_file($temporary) || ! filesize($temporary)
+                || file_exists($target) || ! rename($temporary, $target)) {
                 throw new RuntimeException('age_encryption_failed');
             }
+
+            return $input->getReturn();
         } finally {
             if ($process->isRunning()) {
                 $process->stop(1);
             }
             File::delete($temporary);
         }
-
-        return $manifestChecksum;
     }
 
-    private function upload(BackupDestination $destination, string $source, string $path): void
+    /** @return Generator<int, string, mixed, string> */
+    private function ageInput(\Closure $producer): Generator
+    {
+        // Let Process pull from the archive writer only as the stdin pipe drains.
+        $writer = new Fiber(static fn (): string => $producer(static function (string $chunk): void {
+            for ($offset = 0; $offset < strlen($chunk); $offset += 65536) {
+                Fiber::suspend(substr($chunk, $offset, 65536));
+            }
+        }));
+        $chunk = $writer->start();
+        while ($writer->isSuspended()) {
+            yield $chunk;
+            $chunk = $writer->resume();
+        }
+
+        // Process advances the iterator before writing each chunk, including the last one.
+        yield '';
+
+        return $writer->getReturn();
+    }
+
+    private function upload(BackupDestination $destination, string $source, string $path): string
     {
         if ($destination->type === 'local') {
             $target = rtrim((string) config('netkeep.backup_path'), '/').'/'.$path;
@@ -236,7 +263,14 @@ class FullBackupService
                 throw new RuntimeException('backup_publish_failed');
             }
 
-            return;
+            return $path;
+        }
+        if ($destination->type === 'google_drive') {
+            try {
+                return 'netkeep/google-drive/'.$this->googleDrive->upload($destination->config, $source, $path);
+            } finally {
+                File::delete($source);
+            }
         }
         if ($destination->type !== 's3') {
             throw new RuntimeException('backup_destination_unsupported');
@@ -275,6 +309,8 @@ class FullBackupService
             fclose($stream);
             File::delete($source);
         }
+
+        return $path;
     }
 
     private function assertAvailableSpace(string $path): void

@@ -12,7 +12,9 @@ import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useI18n } from '@/i18n';
+import { isTranslationKey, useI18n } from '@/i18n';
+import { ChangeReview, MaintenanceWindows } from './configuration-review';
+import type { ConfigurationChanges } from './configuration-review';
 
 type Props = {
     device: {
@@ -30,14 +32,32 @@ type Props = {
         subject: string;
     }>;
     content: string;
+    changes: ConfigurationChanges;
     historyUnavailable: boolean;
+    historyOwner?: { id: number; name: string } | null;
+    archivedHistories?: { id: number; name: string; uuid: string }[];
+    backupRuns?: {
+        data: {
+            id: number;
+            device_name: string;
+            status: string;
+            started_at: string;
+            git_commit: string | null;
+        }[];
+        current_page: number;
+        last_page: number;
+    };
 };
 
 export default function ConfigurationShow({
     device,
     versions,
     content,
+    changes,
     historyUnavailable,
+    historyOwner,
+    archivedHistories = [],
+    backupRuns,
 }: Props) {
     const { t, formatDateTime } = useI18n();
     const [comparing, setComparing] = useState(false);
@@ -85,7 +105,7 @@ export default function ConfigurationShow({
                         <>
                             <Button asChild variant="outline">
                                 <Link
-                                    href={`/devices/${device.id}/edit?tab=collections`}
+                                    href={`/devices/${historyOwner?.id ?? device.id}/edit?tab=collections`}
                                 >
                                     <ListTree />
                                     {t('config.view_collections')}
@@ -94,7 +114,7 @@ export default function ConfigurationShow({
                             {!historyUnavailable && versions.length > 0 ? (
                                 <Button asChild variant="outline">
                                     <a
-                                        href={`/devices/${device.id}/configuration/download`}
+                                        href={`/devices/${device.id}/configuration/download?revision=${versions[0].hash}`}
                                     >
                                         <Download />
                                         {t('config.download')}
@@ -109,6 +129,104 @@ export default function ConfigurationShow({
                         </>
                     }
                 />
+
+                {historyOwner && (
+                    <p className="rounded-md border p-4 text-sm">
+                        {t('integrations.archived_history_of', {
+                            name: historyOwner.name,
+                        })}{' '}
+                        <Link
+                            className="underline"
+                            href={`/devices/${historyOwner.id}/configuration`}
+                        >
+                            {t('integrations.primary_history')}
+                        </Link>
+                    </p>
+                )}
+                {archivedHistories.length > 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>
+                                {t('integrations.archived_histories')}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <p className="mb-3 text-sm text-muted-foreground">
+                                {t(
+                                    'integrations.archived_histories_description',
+                                )}
+                            </p>
+                            <ul className="space-y-2">
+                                {archivedHistories.map((archived) => (
+                                    <li key={archived.id}>
+                                        <Link
+                                            className="underline"
+                                            href={`/devices/${archived.id}/configuration`}
+                                        >
+                                            {archived.name} · {archived.uuid}
+                                        </Link>
+                                    </li>
+                                ))}
+                            </ul>
+                        </CardContent>
+                    </Card>
+                )}
+                <MaintenanceWindows deviceId={device.id} changes={changes} />
+                {backupRuns && backupRuns.data.length > 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>
+                                {t('integrations.backup_history')}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <ul className="divide-y">
+                                {backupRuns.data.map((run) => (
+                                    <li
+                                        className="flex flex-wrap justify-between gap-2 py-2 text-sm"
+                                        key={run.id}
+                                    >
+                                        <span>
+                                            {run.device_name} ·{' '}
+                                            {isTranslationKey(
+                                                `integrations.backup_status.${run.status}`,
+                                            )
+                                                ? t(
+                                                      `integrations.backup_status.${run.status}` as 'integrations.backup_status.completed',
+                                                  )
+                                                : run.status}
+                                        </span>
+                                        <span>
+                                            {formatDateTime(run.started_at)}{' '}
+                                            {run.git_commit
+                                                ? `· ${run.git_commit.slice(0, 8)}`
+                                                : ''}
+                                        </span>
+                                    </li>
+                                ))}
+                            </ul>
+                            <div className="mt-4 flex gap-3">
+                                {backupRuns.current_page > 1 && (
+                                    <Link
+                                        className="underline"
+                                        href={`?backup_page=${backupRuns.current_page - 1}`}
+                                    >
+                                        {t('integrations.previous_page')}
+                                    </Link>
+                                )}
+                                {backupRuns.current_page <
+                                    backupRuns.last_page && (
+                                    <Link
+                                        className="underline"
+                                        href={`?backup_page=${backupRuns.current_page + 1}`}
+                                    >
+                                        {t('integrations.next_page')}
+                                    </Link>
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
 
                 {historyUnavailable && (
                     <div
@@ -151,7 +269,7 @@ export default function ConfigurationShow({
                                                 {version.hash.slice(0, 8)}
                                             </code>
                                             {index === 0 && (
-                                                <Badge className="bg-emerald-600">
+                                                <Badge className="bg-emerald-600 text-white dark:text-white">
                                                     {t('config.current_badge')}
                                                 </Badge>
                                             )}
@@ -162,6 +280,24 @@ export default function ConfigurationShow({
                                         <p className="mt-1 text-[11px] text-muted-foreground">
                                             {formatDateTime(version.date)}
                                         </p>
+                                        {changes.reviews[version.hash]
+                                            ?.outside_window && (
+                                            <Badge
+                                                variant="destructive"
+                                                className="mt-2 whitespace-normal"
+                                            >
+                                                {t('review.outside')}
+                                            </Badge>
+                                        )}
+                                        {changes.reviews[version.hash]
+                                            ?.acknowledged_at && (
+                                            <Badge
+                                                variant="secondary"
+                                                className="mt-2"
+                                            >
+                                                {t('review.reviewed')}
+                                            </Badge>
+                                        )}
                                     </div>
                                 ))
                             )}
@@ -265,6 +401,23 @@ export default function ConfigurationShow({
                                         <pre className="max-h-[60vh] overflow-auto rounded-md bg-muted p-4 text-xs">
                                             {diff || t('config.no_changes')}
                                         </pre>
+                                    )}
+                                    {diff && (
+                                        <ChangeReview
+                                            key={from + to}
+                                            deviceId={device.id}
+                                            changes={changes}
+                                            from={from}
+                                            to={to}
+                                            adjacent={
+                                                versions[
+                                                    versions.findIndex(
+                                                        (version) =>
+                                                            version.hash === to,
+                                                    ) + 1
+                                                ]?.hash === from
+                                            }
+                                        />
                                     )}
                                 </div>
                             )}

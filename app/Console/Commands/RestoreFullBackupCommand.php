@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\File;
 class RestoreFullBackupCommand extends Command
 {
     protected $signature = 'netkeep:restore
-        {action : prepare, apply, rollback or finalize}
+        {action : prepare, cancel, apply, rollback or finalize}
         {archive? : Archive path for prepare}
         {--operation= : Restore operation UUID}
         {--password-file= : File containing the recovery password}
@@ -19,7 +19,7 @@ class RestoreFullBackupCommand extends Command
         {--web-request= : UUID of a staged web restore request}
         {--force : Confirm state-changing phases}';
 
-    protected $description = 'Prepare, apply, roll back or finalize a portable NetKeep restore';
+    protected $description = 'Prepare, cancel, apply, roll back or finalize a portable NetKeep restore';
 
     public function handle(
         RestoreCoordinator $restores,
@@ -28,13 +28,15 @@ class RestoreFullBackupCommand extends Command
         try {
             return match ($this->argument('action')) {
                 'prepare' => $this->prepare($restores, $claims),
+                'cancel' => $this->changeState($restores, $claims, 'cancel'),
                 'apply' => $this->changeState($restores, $claims, 'apply'),
                 'rollback' => $this->changeState($restores, $claims, 'rollback'),
                 'finalize' => $this->changeState($restores, $claims, 'finalize'),
                 default => $this->invalidAction(),
             };
         } catch (\Throwable $exception) {
-            $this->error('Restore failed: '.$exception->getMessage());
+            $code = $exception->getMessage();
+            $this->error('Restore failed: '.(preg_match('/^restore_[a-z_]+$/D', $code) ? $code : 'restore_operation_failed'));
 
             return self::FAILURE;
         }
@@ -74,15 +76,18 @@ class RestoreFullBackupCommand extends Command
             }
             $password = trim(File::get($path));
         }
-        $operation = $restores->prepare(
-            $archive,
-            $password,
-            $identity,
-            $requestedBy,
-            $webRequest ? 'web' : 'cli',
-        );
-        if (is_string($password)) {
-            sodium_memzero($password);
+        try {
+            $operation = $restores->prepare(
+                $archive,
+                $password,
+                $identity,
+                $requestedBy,
+                $webRequest ? 'web' : 'cli',
+            );
+        } finally {
+            if (is_string($password)) {
+                sodium_memzero($password);
+            }
         }
         if ($requestPath !== null) {
             File::delete($requestPath);
@@ -132,7 +137,7 @@ class RestoreFullBackupCommand extends Command
 
     private function invalidAction(): int
     {
-        $this->error('Action must be prepare, apply, rollback or finalize.');
+        $this->error('Action must be prepare, cancel, apply, rollback or finalize.');
 
         return self::FAILURE;
     }

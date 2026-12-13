@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\DeviceApprovalStatus;
 use App\Enums\DeviceStatus;
+use App\Jobs\SendAlert;
 use App\Models\Device;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -71,6 +72,25 @@ class DeviceApprovalService
         ])->save();
     }
 
+    public function hostKeyChanged(Device $device): void
+    {
+        DB::transaction(function () use ($device): void {
+            $locked = Device::query()->lockForUpdate()->find($device->id);
+            if (! $locked || $locked->approval_status !== DeviceApprovalStatus::Approved
+                || $locked->ssh_host_key_fingerprint !== $device->ssh_host_key_fingerprint
+                || $locked->approval_fingerprint !== $device->approval_fingerprint) {
+                return;
+            }
+
+            $this->invalidate($locked, DeviceApprovalStatus::HostKeyChanged);
+            SendAlert::dispatch('ssh_host_key_changed', 'netkeep.alerts.ssh_host_key_changed', [
+                'device_id' => $locked->id,
+                'device' => $locked->name,
+                'occurred_at' => now()->toIso8601String(),
+            ])->afterCommit();
+        });
+    }
+
     /** @param list<string> $resolvedAddresses */
     public function approve(Device $device, User $user, array $resolvedAddresses, ?string $hostKey, ?string $hostKeyFingerprint): Device
     {
@@ -86,7 +106,8 @@ class DeviceApprovalService
                 'approved_resolved_addresses' => $resolvedAddresses,
                 'ssh_host_key' => $hostKey,
                 'ssh_host_key_fingerprint' => $hostKeyFingerprint,
-                'next_collection_at' => now()->addSeconds(random_int(0, max(1, (int) floor($locked->backup_interval * 0.1)))),
+                'next_collection_at' => now()->addSeconds(random_int(0, CollectionDeadline::jitterLimit($locked))),
+                'overdue_alerted_at' => null,
                 'consecutive_failures' => 0,
             ])->save();
 

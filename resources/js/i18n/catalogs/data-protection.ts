@@ -1,6 +1,53 @@
 import { defineMessages } from './define-messages';
 
 export const dataProtectionMessages = defineMessages({
+    'data_protection.last_success': {
+        en: 'Last successful archive · {{date}}',
+        pt_BR: 'Último arquivo concluído · {{date}}',
+        es: 'Último archivo completado · {{date}}',
+    },
+    'data_protection.floor': {
+        en: 'Minimum copies to keep',
+        pt_BR: 'Mínimo de cópias a manter',
+        es: 'Mínimo de copias que conservar',
+    },
+    'data_protection.cost': {
+        en: 'Zero applies expiry alone. Keeping expired copies can increase storage costs.',
+        pt_BR: 'Com zero, vale só o prazo. Manter cópias vencidas pode aumentar o custo de armazenamento.',
+        es: 'Con cero, solo se aplica el plazo. Conservar copias vencidas puede aumentar el costo de almacenamiento.',
+    },
+    'data_protection.save': { en: 'Save', pt_BR: 'Salvar', es: 'Guardar' },
+    'data_protection.drill': {
+        en: 'Latest restore drill',
+        pt_BR: 'Último ensaio de restauração',
+        es: 'Último ensayo de restauración',
+    },
+    'data_protection.passed': {
+        en: 'Verified',
+        pt_BR: 'Verificado',
+        es: 'Verificado',
+    },
+    'data_protection.failed': { en: 'Failed', pt_BR: 'Falhou', es: 'Falló' },
+    'data_protection.database': {
+        en: 'Database',
+        pt_BR: 'Banco de dados',
+        es: 'Base de datos',
+    },
+    'data_protection.elapsed': {
+        en: 'Recovery time · {{duration}} s',
+        pt_BR: 'Tempo de recuperação · {{duration}} s',
+        es: 'Tiempo de recuperación · {{duration}} s',
+    },
+    'data_protection.age': {
+        en: 'Data age · {{hours}} h',
+        pt_BR: 'Idade dos dados · {{hours}} h',
+        es: 'Antigüedad de los datos · {{hours}} h',
+    },
+    'data_protection.no_drill': {
+        en: 'No restore drill recorded.',
+        pt_BR: 'Nenhum ensaio de restauração registrado.',
+        es: 'No hay ensayos registrados.',
+    },
     'data_protection.title': {
         en: 'Data protection',
         pt_BR: 'Proteção de dados',
@@ -17,9 +64,9 @@ export const dataProtectionMessages = defineMessages({
         es: 'Protección de datos',
     },
     'data_protection.description': {
-        en: 'Protect NetKeep history with encrypted local or S3 backups and a private Git mirror.',
-        pt_BR: 'Proteja o histórico do NetKeep com backups criptografados locais ou S3 e um espelho Git privado.',
-        es: 'Protege el historial de NetKeep con respaldos cifrados locales o S3 y un espejo Git privado.',
+        en: 'Protect NetKeep history with encrypted local, S3 or Google Drive backups and a private Git mirror.',
+        pt_BR: 'Proteja o histórico do NetKeep com backups criptografados locais, S3 ou Google Drive e um espelho Git privado.',
+        es: 'Protege el historial de NetKeep con respaldos cifrados locales, S3 o Google Drive y un espejo Git privado.',
     },
     'data_protection.summary.active': {
         en: 'Active destinations',
@@ -55,6 +102,41 @@ export const dataProtectionMessages = defineMessages({
         en: 'S3',
         pt_BR: 'S3',
         es: 'S3',
+    },
+    'data_protection.destination_type.google_drive': {
+        en: 'Google Drive',
+        pt_BR: 'Google Drive',
+        es: 'Google Drive',
+    },
+    'data_protection.new_google_drive': {
+        en: 'Connect Google Drive',
+        pt_BR: 'Conectar Google Drive',
+        es: 'Conectar Google Drive',
+    },
+    'data_protection.google_setup_hint': {
+        en: 'Create a Google Cloud OAuth web client and enable the Drive API. Only files created by NetKeep are accessible.',
+        pt_BR: 'Crie um cliente OAuth para aplicativo web no Google Cloud e habilite a API do Drive. Apenas arquivos criados pelo NetKeep ficam acessíveis.',
+        es: 'Crea un cliente OAuth web en Google Cloud y habilita la API de Drive. Solo se puede acceder a archivos creados por NetKeep.',
+    },
+    'data_protection.google_redirect': {
+        en: 'Authorized redirect URI',
+        pt_BR: 'URI de redirecionamento autorizada',
+        es: 'URI de redirección autorizada',
+    },
+    'data_protection.google_client_id': {
+        en: 'OAuth client ID',
+        pt_BR: 'ID do cliente OAuth',
+        es: 'ID del cliente OAuth',
+    },
+    'data_protection.google_client_secret': {
+        en: 'OAuth client secret',
+        pt_BR: 'Segredo do cliente OAuth',
+        es: 'Secreto del cliente OAuth',
+    },
+    'data_protection.google_connect': {
+        en: 'Authorize with Google',
+        pt_BR: 'Autorizar com o Google',
+        es: 'Autorizar con Google',
     },
     'data_protection.destination_type.local': {
         en: 'Local',

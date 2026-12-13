@@ -9,6 +9,8 @@ import {
     TriangleAlert,
 } from 'lucide-react';
 import { useState } from 'react';
+import { CapacitySummary } from '@/components/collection-coverage';
+import type { CollectionCapacity } from '@/components/collection-coverage';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -40,10 +42,7 @@ export default function SystemSettings({
 }: {
     organization: Organization;
     timezones: string[];
-    collectionCapacity: {
-        deviceCount: number;
-        shortestInterval: number | null;
-    };
+    collectionCapacity: CollectionCapacity;
     dangerousFeatures: Record<string, boolean>;
 }) {
     const { t } = useI18n();
@@ -63,12 +62,6 @@ export default function SystemSettings({
         timeout > 180 ? 'critical' : timeout > 60 ? 'warning' : 'normal';
     const concurrencyRisk =
         concurrency > 10 ? 'critical' : concurrency > 5 ? 'warning' : 'normal';
-    const capacityInterval = collectionCapacity.shortestInterval ?? interval;
-    const estimatedCycle =
-        collectionCapacity.deviceCount === 0
-            ? 0
-            : Math.ceil(collectionCapacity.deviceCount / concurrency) * timeout;
-    const capacityFits = estimatedCycle <= capacityInterval;
 
     return (
         <>
@@ -105,26 +98,12 @@ export default function SystemSettings({
                                 t={t}
                             />
                         </div>
-                        <div
-                            className={`rounded-lg border p-3 ${
-                                capacityFits
-                                    ? 'border-emerald-500/30 bg-emerald-500/10'
-                                    : 'border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-200'
-                            }`}
-                        >
-                            <p className="font-medium">
-                                {capacityFits
-                                    ? t('system.capacity_fits')
-                                    : t('system.capacity_insufficient')}
-                            </p>
-                            <p className="mt-1 text-xs">
-                                {t('system.capacity_estimate', {
-                                    devices: collectionCapacity.deviceCount,
-                                    cycle: estimatedCycle,
-                                    interval: capacityInterval,
-                                })}
-                            </p>
-                        </div>
+                        <CapacitySummary
+                            capacity={collectionCapacity}
+                            concurrency={concurrency}
+                            timeout={timeout}
+                            interval={interval}
+                        />
                     </CardContent>
                 </Card>
                 <Form

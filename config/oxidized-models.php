@@ -1,7 +1,7 @@
 <?php
 
 return [
-    'version' => '0.37.0 + models 76e630b70e04',
+    'version' => '0.38.1',
     'models' => [
         'acmepacket', 'acos', 'acsw', 'addpack', 'adtran', 'adva', 'aen',
         'aireos', 'airfiber', 'airos', 'alteonos', 'alvarion', 'aos', 'aos7',
@@ -20,7 +20,7 @@ return [
         'garderos', 'gcombnps', 'grandstream', 'grandstreamht8xx', 'h3c',
         'hatteras', 'hios', 'hirschmann', 'hpebladesystem', 'hpemsa', 'hpmsm',
         'ibos', 'icotera', 'ingate', 'ios', 'iosxe', 'iosxr', 'ipos',
-        'ironware', 'isam', 'ivanti', 'junos', 'kornfeldos', 'lancom',
+        'ironware', 'isam', 'itmgos', 'ivanti', 'junos', 'kornfeldos', 'lancom',
         'lenovonos', 'linksyssrw', 'linuxgeneric', 'macros', 'masteros',
         'mimosab11', 'ml66', 'mlnxos', 'model', 'mtrlrfs', 'ndms', 'necix',
         'netgear', 'netonix', 'netscaler', 'nodegrid', 'nos', 'nsxconfig',

@@ -17,12 +17,16 @@ class SandboxOxidizedClient
 
     public function reload(): bool
     {
-        return $this->client()->get('/reload')->successful();
+        return OxidizedApiResponse::reloaded($this->client()->get('/reload'));
     }
 
-    public function collect(string $node): bool
+    public function collect(string $node, ?string $runUuid = null): bool
     {
-        return $this->client()->get('/node/next/'.rawurlencode($node))->successful();
+        $response = $this->client()->put('/node/next/'.rawurlencode($node).'.json', [
+            'from' => $runUuid === null ? 'netkeep:model-test' : 'netkeep:'.$runUuid,
+        ]);
+
+        return OxidizedApiResponse::accepted($response);
     }
 
     public function restart(): bool
@@ -46,7 +50,7 @@ class SandboxOxidizedClient
         do {
             usleep(250_000);
             try {
-                $available = $this->client()->get('/nodes.json')->successful();
+                $available = OxidizedApiResponse::nodes($this->client()->get('/nodes.json')) !== null;
             } catch (Throwable) {
                 $available = false;
             }
@@ -63,8 +67,6 @@ class SandboxOxidizedClient
     {
         $response = $this->client()->get('/nodes.json');
 
-        return $response->successful() && is_array($response->json())
-            ? array_values((array) $response->json())
-            : [];
+        return OxidizedApiResponse::nodes($response) ?? [];
     }
 }

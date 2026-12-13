@@ -20,43 +20,58 @@ class PrepareUpdateOperation implements ShouldQueue
 
     public int $timeout = 10800;
 
-    public function __construct(public int $operationId) {}
+    public function __construct(public int $operationId)
+    {
+        $this->onQueue('backups');
+    }
 
     public function handle(
         UpdateSnapshotService $snapshots,
         FullBackupService $backups,
         UpdateExchangeService $exchange,
     ): void {
+        $claimed = UpdateOperation::query()
+            ->whereKey($this->operationId)
+            ->where('status', UpdateOperationStatus::Queued->value)
+            ->update([
+                'status' => UpdateOperationStatus::BackingUp->value,
+                'started_at' => now(),
+                'last_progress_at' => now(),
+            ]);
+        if ($claimed === 0) {
+            return;
+        }
         $operation = UpdateOperation::query()->findOrFail($this->operationId);
-        $operation->update([
-            'status' => UpdateOperationStatus::BackingUp,
-            'started_at' => now(),
-            'last_progress_at' => now(),
-        ]);
         $snapshots->create($operation);
         if ($operation->backup_destination_id) {
             $destination = BackupDestination::query()
                 ->whereKey($operation->backup_destination_id)
                 ->where('enabled', true)
-                ->whereIn('type', ['local', 's3'])
+                ->whereIn('type', ['local', 's3', 'google_drive'])
                 ->where('is_system', false)
                 ->firstOrFail();
             $backups->create($destination);
         }
-        $operation->update([
-            'status' => UpdateOperationStatus::Validating,
-            'last_progress_at' => now(),
-        ]);
+        $ready = UpdateOperation::query()
+            ->whereKey($operation->id)
+            ->where('status', UpdateOperationStatus::BackingUp->value)
+            ->update(['status' => UpdateOperationStatus::Validating->value, 'last_progress_at' => now()]);
+        if ($ready === 0) {
+            return;
+        }
         $exchange->prepare($operation->refresh());
     }
 
     public function failed(Throwable $exception): void
     {
-        UpdateOperation::query()->whereKey($this->operationId)->update([
-            'status' => UpdateOperationStatus::Failed->value,
-            'safe_error_code' => 'update_prepare_failed',
-            'completed_at' => now(),
-            'last_progress_at' => now(),
-        ]);
+        UpdateOperation::query()->whereKey($this->operationId)
+            ->whereIn('status', [
+                UpdateOperationStatus::Queued->value, UpdateOperationStatus::BackingUp->value, UpdateOperationStatus::Validating->value,
+            ])->update([
+                'status' => UpdateOperationStatus::Failed->value,
+                'safe_error_code' => 'update_prepare_failed',
+                'completed_at' => now(),
+                'last_progress_at' => now(),
+            ]);
     }
 }

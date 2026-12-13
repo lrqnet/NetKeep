@@ -4,7 +4,9 @@ namespace Tests\Unit;
 
 use App\Services\OxidizedClient;
 use App\Services\OxidizedEngineConfigService;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Http;
 use Mockery;
 use Tests\TestCase;
 
@@ -55,6 +57,26 @@ YAML);
         $this->assertStringContainsString('retries: 0', $configuration);
         $this->assertStringContainsString('next_adds_job: false', $configuration);
         $this->assertStringContainsString('    secure: true', $configuration);
+    }
+
+    public function test_exhausted_connection_retries_restore_and_reload_the_previous_configuration(): void
+    {
+        $original = "threads: 5\ninput:\n  ssh:\n    secure: true\n";
+        File::put($this->path.'/config', $original);
+        Http::swap(new Factory);
+        Http::fakeSequence()
+            ->pushFailedConnection()
+            ->pushFailedConnection()
+            ->push('reloaded list of nodes');
+
+        try {
+            (new OxidizedEngineConfigService(new OxidizedClient))->configure(10);
+            $this->fail('Expected the connection failure to abort the update.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('oxidized_reload_failed', $exception->getMessage());
+        }
+        $this->assertSame($original, File::get($this->path.'/config'));
+        Http::assertSequencesAreEmpty();
     }
 
     public function test_it_restores_the_previous_file_when_reload_fails(): void

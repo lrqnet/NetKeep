@@ -57,7 +57,7 @@ class UpdateController extends Controller
             'destinations' => BackupDestination::query()
                 ->where('enabled', true)
                 ->where('is_system', false)
-                ->whereIn('type', ['s3', 'local'])
+                ->whereIn('type', ['s3', 'local', 'google_drive'])
                 ->orderBy('name')
                 ->get(['id', 'name', 'type']),
         ]);
@@ -86,7 +86,7 @@ class UpdateController extends Controller
                 Rule::exists('backup_destinations', 'id')->where(fn ($query) => $query
                     ->where('enabled', true)
                     ->where('is_system', false)
-                    ->whereIn('type', ['s3', 'local'])),
+                    ->whereIn('type', ['s3', 'local', 'google_drive'])),
             ],
             'days' => ['required', 'array', 'min:1', 'max:7'],
             'days.*' => ['required', 'integer', 'between:1,7', 'distinct'],
@@ -129,7 +129,7 @@ class UpdateController extends Controller
                 Rule::exists('backup_destinations', 'id')->where(fn ($query) => $query
                     ->where('enabled', true)
                     ->where('is_system', false)
-                    ->whereIn('type', ['s3', 'local'])),
+                    ->whereIn('type', ['s3', 'local', 'google_drive'])),
             ],
             'accepted' => ['required', 'accepted'],
             'confirmation' => ['nullable', 'string', 'max:64'],

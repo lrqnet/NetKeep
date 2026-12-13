@@ -14,16 +14,45 @@ painel somente das redes administrativas e uma rotina externa de backup.
 
 ## Instalar uma versão
 
-Baixe sempre o Compose anexado a uma release. Esse arquivo fixa por digest as
-imagens `netkeep`, `netkeep-oxidized`, `netkeep-updater` e PostgreSQL. As imagens próprias
-também são espelhadas no GHCR.
+Este guia acompanha a v1.1.0 em desenvolvimento. Consulte as
+[versões publicadas](https://github.com/lrqnet/NetKeep/releases/latest) e
+escolha uma tag estável com as correções necessárias. Para uma instalação
+existente, siga o [guia de atualização](UPGRADE.md).
+
+Use Bash com curl, jq, sha256sum e Cosign disponíveis. Informe a tag completa
+quando solicitado. O bloco confere a assinatura do manifesto, o SHA-256 do
+Compose e a lista de imagens antes de iniciar os serviços. Use um servidor
+sem diretório `/opt/netkeep` e sem projeto ou volumes anteriores do `netkeep`.
+Execute com uma conta administrativa com acesso ao Docker.
 
 ```bash
-mkdir -p /opt/netkeep
-cd /opt/netkeep
-curl -fsSLO https://github.com/lrqnet/NetKeep/releases/download/v1.0.13/compose.yaml
-docker compose up -d --wait
-docker compose ps
+(
+  set -euo pipefail
+  read -rp 'TAG (vX.Y.Z): ' tag
+  [[ "$tag" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ ]]
+  base="https://github.com/lrqnet/NetKeep/releases/download/$tag"
+  stage="$(mktemp -d)"
+  trap 'rm -rf -- "$stage"' EXIT
+  for file in compose.yaml update-manifest.json update-manifest.sigstore.json; do
+    curl -fsSLo "$stage/$file" "$base/$file"
+  done
+  cosign verify-blob \
+    --certificate-identity="https://github.com/lrqnet/NetKeep/.github/workflows/release.yml@refs/tags/$tag" \
+    --certificate-oidc-issuer=https://token.actions.githubusercontent.com \
+    --bundle "$stage/update-manifest.sigstore.json" "$stage/update-manifest.json"
+  digest="sha256:$(sha256sum "$stage/compose.yaml" | cut -d' ' -f1)"
+  jq -es --arg v "${tag#v}" --arg d "$digest" 'length == 1 and
+    (.[0] | .schema == 1 and .version == $v and .compose_sha256 == $d)' "$stage/update-manifest.json"
+  unset NETKEEP_IMAGE NETKEEP_OXIDIZED_IMAGE NETKEEP_UPDATER_IMAGE COMPOSE_FILE COMPOSE_PROFILES
+  mkdir -m 0755 /opt/netkeep
+  cd /opt/netkeep
+  install -m 0644 "$stage/compose.yaml" compose.yaml
+  docker compose -f compose.yaml --profile '*' config --images | sort -u > "$stage/images"
+  jq -r '.images[]' "$stage/update-manifest.json" | sort -u > "$stage/signed-images"
+  diff -u "$stage/signed-images" "$stage/images"
+  docker compose -f compose.yaml up -d --wait
+  docker compose -f compose.yaml ps
+)
 ```
 
 O primeiro `up`:
@@ -39,7 +68,7 @@ O primeiro `up`:
 Consulte o token de posse sem procurar dentro do volume e sem expô-lo em logs:
 
 ```bash
-docker compose exec app php artisan netkeep:installation-token
+cd /opt/netkeep && docker compose exec app php artisan netkeep:installation-token
 ```
 
 Processos PHP iniciados por `docker compose exec app` carregam o ambiente de

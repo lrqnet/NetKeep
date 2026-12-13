@@ -3,8 +3,10 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
+ * @property NotificationDelivery|null $latestDelivery
  * @property int $id
  * @property string $type
  * @property string $name
@@ -17,6 +19,12 @@ class NotificationChannel extends Model
     protected $guarded = [];
 
     protected $hidden = ['config'];
+
+    /** @return HasOne<NotificationDelivery, $this> */
+    public function latestDelivery(): HasOne
+    {
+        return $this->hasOne(NotificationDelivery::class)->latestOfMany();
+    }
 
     protected function casts(): array
     {

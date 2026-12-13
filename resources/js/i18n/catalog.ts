@@ -1,6 +1,7 @@
 import { authMessages } from './catalogs/auth';
 import { administrationMessages } from './catalogs/administration';
 import { commonMessages } from './catalogs/common';
+import { configurationReviewMessages } from './catalogs/configuration-review';
 import { dataProtectionMessages } from './catalogs/data-protection';
 import { dashboardMessages } from './catalogs/dashboard';
 import { localeCodes } from './catalogs/define-messages';
@@ -10,14 +11,17 @@ import { integrationMessages } from './catalogs/integrations';
 import { modelMessages } from './catalogs/models';
 import { notificationMessages } from './catalogs/notifications';
 import { onboardingMessages } from './catalogs/onboarding';
+import { panosLabMessages } from './catalogs/panos-lab';
 import { navigationMessages } from './catalogs/navigation';
 import { settingsMessages } from './catalogs/settings';
 
 export const catalog = {
     ...commonMessages,
+    ...configurationReviewMessages,
     ...administrationMessages,
     ...navigationMessages,
     ...onboardingMessages,
+    ...panosLabMessages,
     ...authMessages,
     ...dashboardMessages,
     ...settingsMessages,

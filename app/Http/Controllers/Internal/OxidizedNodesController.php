@@ -17,21 +17,26 @@ class OxidizedNodesController extends Controller
         DeviceApprovalService $approval,
         DeviceSafetyPolicy $safety,
     ): JsonResponse {
-        $nodes = Device::query()
+        $devices = Device::query()
             ->where('enabled', true)
             ->where('approval_status', DeviceApprovalStatus::Approved)
             ->with(['credentials', 'group', 'customModel'])
-            ->orderBy('uuid')
-            ->get()
-            ->filter(
-                fn (Device $device): bool => $approval->isCurrent($device)
-                    && $safety->allows($device),
-            )
-            ->map(fn (Device $device): array => $presenter->present($device))
-            ->values();
+            ->lazyById(500, 'uuid');
 
-        if ($nodes->isEmpty()) {
-            $nodes->push([
+        // Buffer only the encoded catalog so a later failure cannot send a partial credential list.
+        $json = '[';
+        foreach ($devices as $device) {
+            if (! $approval->isCurrent($device) || ! $safety->allows($device)) {
+                continue;
+            }
+            if ($json !== '[') {
+                $json .= ',';
+            }
+            $json .= json_encode($presenter->present($device), JSON_THROW_ON_ERROR);
+        }
+
+        if ($json === '[') {
+            $json .= json_encode([
                 'name' => '__netkeep_bootstrap__',
                 'ip' => '192.0.2.1',
                 'model' => 'ios',
@@ -42,10 +47,11 @@ class OxidizedNodesController extends Controller
                 'ssh_port' => 22,
                 'timeout' => 1,
                 'remove_secret' => 'true',
-            ]);
+            ], JSON_THROW_ON_ERROR);
         }
+        $json .= ']';
 
-        return response()->json($nodes)
+        return JsonResponse::fromJsonString($json)
             ->header('Cache-Control', 'no-store, private')
             ->header('X-Content-Type-Options', 'nosniff');
     }

@@ -41,12 +41,26 @@ export function FormField({
 }) {
     const generatedId = useId();
     const id = props.id ?? generatedId;
+    const errorId = error ? `${id}-error` : undefined;
 
     return (
         <div className="space-y-1.5">
             <Label htmlFor={id}>{label}</Label>
-            <Input {...props} id={id} aria-invalid={error ? true : undefined} />
-            {error && <p className="text-xs text-destructive">{error}</p>}
+            <Input
+                {...props}
+                id={id}
+                aria-invalid={error ? true : props['aria-invalid']}
+                aria-describedby={
+                    [props['aria-describedby'], errorId]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                }
+            />
+            {error && (
+                <p id={errorId} className="text-xs text-destructive">
+                    {error}
+                </p>
+            )}
         </div>
     );
 }
@@ -66,6 +80,7 @@ export function NativeSelect({
 }) {
     const generatedId = useId();
     const id = providedId ?? generatedId;
+    const errorId = error ? `${id}-error` : undefined;
 
     return (
         <div className="space-y-1.5">
@@ -75,6 +90,11 @@ export function NativeSelect({
                 id={id}
                 name={name}
                 aria-invalid={error ? true : undefined}
+                aria-describedby={
+                    [props['aria-describedby'], errorId]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                }
                 className="h-9 w-full rounded-md border bg-background px-3 text-sm"
             >
                 {options.map(([value, text]) => (
@@ -83,7 +103,11 @@ export function NativeSelect({
                     </option>
                 ))}
             </select>
-            {error && <p className="text-xs text-destructive">{error}</p>}
+            {error && (
+                <p id={errorId} className="text-xs text-destructive">
+                    {error}
+                </p>
+            )}
         </div>
     );
 }

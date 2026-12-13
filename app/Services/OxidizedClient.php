@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 
@@ -23,28 +24,34 @@ class OxidizedClient
     {
         try {
             $response = $this->client()->get('/nodes.json');
-            $nodes = $response->successful() && is_array($response->json())
-                ? $this->withoutBootstrapNode((array) $response->json())
-                : [];
+            $nodes = OxidizedApiResponse::nodes($response);
 
             return [
-                'ok' => $response->successful(),
+                'ok' => $nodes !== null,
                 'status' => $response->status(),
-                'nodes' => count($nodes),
+                'nodes' => count($this->withoutBootstrapNode($nodes ?? [])),
             ];
-        } catch (\Throwable $exception) {
-            return ['ok' => false, 'status' => 0, 'error' => $exception->getMessage()];
+        } catch (\Throwable) {
+            return ['ok' => false, 'status' => 0];
         }
     }
 
     public function reload(): bool
     {
-        return $this->client()->get('/reload')->successful();
+        try {
+            return OxidizedApiResponse::reloaded($this->client()->get('/reload'));
+        } catch (ConnectionException) {
+            return false;
+        }
     }
 
-    public function collect(string $node): bool
+    public function collect(string $node, string $runUuid): bool
     {
-        return $this->client(false)->get('/node/next/'.rawurlencode($node))->successful();
+        $response = $this->client(false)->put('/node/next/'.rawurlencode($node).'.json', [
+            'from' => 'netkeep:'.$runUuid,
+        ]);
+
+        return OxidizedApiResponse::accepted($response);
     }
 
     /**
@@ -54,9 +61,7 @@ class OxidizedClient
     {
         $response = $this->client()->get('/nodes.json');
 
-        return $response->successful()
-            ? $this->withoutBootstrapNode((array) $response->json())
-            : [];
+        return $this->withoutBootstrapNode(OxidizedApiResponse::nodes($response) ?? []);
     }
 
     /**

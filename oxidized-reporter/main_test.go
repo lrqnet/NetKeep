@@ -9,11 +9,17 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
 
 const testNodeUUID = "11111111-2222-4333-8444-555555555555"
+
+func acknowledge(response http.ResponseWriter, id string, accepted bool) {
+	response.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(response).Encode(map[string]any{"event_id": id, "accepted": accepted})
+}
 
 func TestReporterSendsAllowedEnvironmentWithToken(t *testing.T) {
 	t.Parallel()
@@ -31,16 +37,17 @@ func TestReporterSendsAllowedEnvironmentWithToken(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		response.WriteHeader(http.StatusAccepted)
+		acknowledge(response, received.EventID, true)
 	}))
 	defer server.Close()
 	r := testReporter(t, server.URL)
 
-	err := r.run(testEnvironment("node_success", ""))
+	const runID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+	err := r.run(append(testEnvironment("node_success", ""), "OX_NODE_FROM=netkeep:"+runID))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if received.NodeName != testNodeUUID || received.NodeIP != "192.0.2.10" {
+	if received.NodeName != testNodeUUID || received.NodeIP != "192.0.2.10" || received.RunUUID != runID {
 		t.Fatalf("unexpected payload: %#v", received)
 	}
 }
@@ -63,7 +70,7 @@ func TestReporterReusesEventIDWhenRetrying(t *testing.T) {
 			response.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		response.WriteHeader(http.StatusAccepted)
+		acknowledge(response, payload.EventID, true)
 	}))
 	defer server.Close()
 	r := testReporter(t, server.URL)
@@ -79,7 +86,12 @@ func TestReporterReusesEventIDWhenRetrying(t *testing.T) {
 func TestReporterRemovesEphemeralRepositoryAfterPostStore(t *testing.T) {
 	t.Parallel()
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
-		response.WriteHeader(http.StatusAccepted)
+		var payload eventPayload
+		if err := jsonDecoder(request.Body, &payload); err != nil {
+			t.Error(err)
+			return
+		}
+		acknowledge(response, payload.EventID, true)
 	}))
 	defer server.Close()
 	r := testReporter(t, server.URL)
@@ -95,6 +107,52 @@ func TestReporterRemovesEphemeralRepositoryAfterPostStore(t *testing.T) {
 	}
 	if _, err := os.Stat(r.repoDir); !os.IsNotExist(err) {
 		t.Fatal("ephemeral repository was not removed")
+	}
+}
+
+func TestReporterHonorsExplicitRejectionWithoutUploadingTraceOrRetrying(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		calls.Add(1)
+		var payload eventPayload
+		if err := jsonDecoder(request.Body, &payload); err != nil {
+			t.Error(err)
+			return
+		}
+		acknowledge(response, payload.EventID, false)
+	}))
+	defer server.Close()
+	r := testReporter(t, server.URL)
+	if err := os.MkdirAll(r.traceDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	trace := filepath.Join(r.traceDir, "192.0.2.10-ssh-example.txt")
+	if err := os.WriteFile(trace, []byte("example"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.run(testEnvironment("node_fail", "timeout")); err != errEventRejected || calls.Load() != 1 {
+		t.Fatalf("expected one rejected delivery, got %v and %d calls", err, calls.Load())
+	}
+	if _, err := os.Stat(trace); !os.IsNotExist(err) {
+		t.Fatal("rejected trace survived cleanup")
+	}
+}
+
+func TestReporterRejectsUnrelatedAcknowledgementAndSkipsModelTests(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
+		calls.Add(1)
+		acknowledge(response, testNodeUUID, true)
+	}))
+	defer server.Close()
+	r := testReporter(t, server.URL)
+	if err := r.run(testEnvironment("node_success", "")); err == nil || calls.Load() != 2 {
+		t.Fatalf("expected two attempts, got %v and %d calls", err, calls.Load())
+	}
+	if err := r.run(append(testEnvironment("post_store", ""), "OX_NODE_FROM=netkeep:model-test")); err != nil || calls.Load() != 2 {
+		t.Fatalf("unexpected delivery for a model test, got %v and %d calls", err, calls.Load())
 	}
 }
 
@@ -121,8 +179,12 @@ func TestReporterUploadsTruncatedTraceAndRemovesPlaintext(t *testing.T) {
 	}
 	var traceSize int
 	var truncated string
+	var eventID string
 	server := httptest.NewServer(http.HandlerFunc(func(response http.ResponseWriter, request *http.Request) {
 		if request.Method == http.MethodPut {
+			if eventID == "" || request.Header.Get("X-NetKeep-Event-Id") != eventID {
+				t.Error("trace did not identify its terminal event")
+			}
 			body, err := io.ReadAll(request.Body)
 			if err != nil {
 				t.Error(err)
@@ -133,7 +195,13 @@ func TestReporterUploadsTruncatedTraceAndRemovesPlaintext(t *testing.T) {
 			response.WriteHeader(http.StatusCreated)
 			return
 		}
-		response.WriteHeader(http.StatusAccepted)
+		var payload eventPayload
+		if err := jsonDecoder(request.Body, &payload); err != nil {
+			t.Error(err)
+			return
+		}
+		eventID = payload.EventID
+		acknowledge(response, payload.EventID, true)
 	}))
 	defer server.Close()
 	r := testReporter(t, server.URL)

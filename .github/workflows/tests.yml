@@ -4,13 +4,18 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
 
 jobs:
   oxidized-models:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -33,16 +38,30 @@ jobs:
           persist-credentials: false
       - name: Go format and tests
         run: |
-          docker run --rm -v "$PWD:/src" -w /src/updater golang:1.27.3-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb sh -c 'test -z "$(gofmt -l .)" && go test ./...'
-          docker run --rm -v "$PWD:/src" -w /src/oxidized-reporter golang:1.27.3-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb sh -c 'test -z "$(gofmt -l .)" && go test ./...'
-          docker run --rm -v "$PWD:/src" -w /src/sandbox-controller golang:1.27.3-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb sh -c 'test -z "$(gofmt -l .)" && go test ./...'
-          docker run --rm -v "$PWD:/src" -w /src/tests/Fixtures/device-simulator golang:1.27.3-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb sh -c 'test -z "$(gofmt -l .)" && go test ./...'
+          docker run --rm -v "$PWD:/src" -w /src/updater golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 sh -c 'test -z "$(gofmt -l .)" && go test ./...'
+          docker run --rm -v "$PWD:/src" -w /src/oxidized-reporter golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 sh -c 'test -z "$(gofmt -l .)" && go test ./...'
+          docker run --rm -v "$PWD:/src" -w /src/sandbox-controller golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 sh -c 'test -z "$(gofmt -l .)" && go test ./...'
+          docker run --rm -v "$PWD:/src" -w /src/tests/Fixtures/device-simulator golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 sh -c 'test -z "$(gofmt -l .)" && go test ./...'
+      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+        with:
+          cosign-release: v3.1.6
+      - name: Check the release manifest and the signed historical fixture
+        run: bash scripts/test-release-manifest.sh --cosign
+      - name: Verify the pinned Cosign image before copying its binary
+        run: |
+          digest="$(sed -nE 's|^FROM cgr.dev/chainguard/cosign@(sha256:[0-9a-f]{64}) AS cosign$|\1|p' Dockerfile.updater)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          cosign verify "cgr.dev/chainguard/cosign@$digest" \
+            --certificate-identity https://github.com/chainguard-images/images/.github/workflows/release.yaml@refs/heads/main \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
       - name: Build updater image
         run: docker build -f Dockerfile.updater -t netkeep-updater:test .
       - name: Verify bundled tools
         run: |
           docker run --rm --entrypoint cosign netkeep-updater:test version
           docker run --rm --entrypoint docker netkeep-updater:test compose version
+      - name: Verify the signed release fixture with no network or prior trust cache
+        run: bash scripts/test-offline-signature.sh netkeep-updater:test
 
   quality:
     runs-on: ubuntu-latest
@@ -88,12 +107,27 @@ jobs:
         run: npm run types:check
       - name: Translation catalogs
         run: npm run translations:check
+      - name: Test collection capacity estimates
+        run: node --experimental-strip-types scripts/test-collection-capacity.mjs
+      - name: Test isolation and recovery scripts
+        run: |
+          sh scripts/test-release-preflight.sh
+          bash scripts/test-prepared-release.sh
+          bash scripts/test-prepare-panel-update.sh
+          node --check scripts/test-update-button.cjs
+          bash -n scripts/rehearse-panel-update.sh
+          php -l scripts/panel-rehearsal.php
+          bash scripts/test-e2e-isolation.sh
+          bash scripts/test-inventory-lab-isolation.sh
+          python3 scripts/test-restore-drill.py
+          bash scripts/test-rehearse-update.sh
+          bash scripts/rehearse-update.sh --check
 
   postgres:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18.4-bookworm@sha256:1961f96e6029a02c3812d7cb329a3b03a3ac2bb067058dec17b0f5596aca9296
+        image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
         env:
           POSTGRES_DB: netkeep
           POSTGRES_USER: netkeep
@@ -133,9 +167,16 @@ jobs:
       - run: npm run build
       - run: cp .env.example .env
       - name: PostgreSQL migration and tests
+        env:
+          NETKEEP_INVENTORY_TEST_ROWS: '201'
         run: |
           php artisan migrate --force
-          php artisan test --testsuite=Feature
+          events="$(mktemp)"
+          trap 'rm -f -- "$events"' EXIT
+          if ! php vendor/bin/phpunit --testsuite Feature --fail-on-risky --log-events-text="$events"; then
+            grep -E '^Test Considered Risky ' "$events" || true
+            exit 1
+          fi
 
   e2e:
     runs-on: ubuntu-latest

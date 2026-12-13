@@ -10,6 +10,7 @@ use App\Models\DeviceGroup;
 use App\Models\User;
 use App\Services\DeviceApprovalService;
 use App\Services\KnownHostsWriter;
+use App\Services\OxidizedNodePresenter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
@@ -68,6 +69,24 @@ class OxidizedNodesTest extends TestCase
             ->assertJsonPath('0.username', 'netops')
             ->assertJsonPath('0.password', 'plain-test-secret')
             ->assertJsonPath('0.enable', 'enable-test-secret');
+
+        $presenter = app(OxidizedNodePresenter::class);
+        $device->load(['credentials', 'group', 'customModel']);
+        $credentials = $device->credentials;
+        $this->assertInstanceOf(CredentialProfile::class, $credentials);
+        $credentials->private_key = 'first-synthetic-identity';
+        $initial = $presenter->present($device);
+        $this->assertMatchesRegularExpression('/^[a-f0-9]{64}$/D', $initial['netkeep_revision']);
+        $this->assertStringNotContainsString('first-synthetic-identity', json_encode($initial, JSON_THROW_ON_ERROR));
+        $device->setAttribute('updated_at', now()->addMinute());
+        $this->assertSame($initial['netkeep_revision'], $presenter->present($device)['netkeep_revision']);
+        $credentials->private_key = 'second-synthetic-identity';
+        $changed = $presenter->present($device);
+        $this->assertSame($initial['ssh_keys'], $changed['ssh_keys']);
+        $this->assertNotSame($initial['netkeep_revision'], $changed['netkeep_revision']);
+        $device->ssh_host_key_fingerprint = 'new-approved-fingerprint';
+        $this->assertNotSame($changed['netkeep_revision'], $presenter->present($device)['netkeep_revision']);
+        $this->assertArrayNotHasKey('netkeep_revision', $presenter->present($device, trackRevision: false));
 
         $stored = DB::table('credential_profiles')->value('password');
         $this->assertNotSame('plain-test-secret', $stored);

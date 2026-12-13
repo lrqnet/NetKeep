@@ -23,6 +23,7 @@ class GitHistory
             $output = $this->run([
                 'log',
                 '--follow',
+                '--diff-filter=ACMR',
                 '--format=%H%x09%cI%x09%an%x09%s',
                 '-n',
                 (string) $limit,

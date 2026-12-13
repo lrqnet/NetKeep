@@ -16,6 +16,20 @@ class DataProtectionManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_owner_can_queue_a_google_drive_backup(): void
+    {
+        Queue::fake();
+        $owner = User::factory()->create(['role' => UserRole::Owner]);
+        $destination = BackupDestination::query()->create([
+            'type' => 'google_drive', 'name' => 'Drive fixture', 'enabled' => true, 'config' => [],
+        ]);
+
+        $this->actingAs($owner)->withSession(['auth.password_confirmed_at' => time()])
+            ->post("/data-protection/destinations/{$destination->id}/backup")
+            ->assertRedirect();
+        Queue::assertPushed(RunFullBackup::class, fn (RunFullBackup $job) => $job->destinationId === $destination->id);
+    }
+
     public function test_owner_can_create_s3_and_private_git_destinations_on_the_new_route(): void
     {
         $owner = User::factory()->create(['role' => UserRole::Owner]);

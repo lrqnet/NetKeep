@@ -127,6 +127,18 @@ class Device extends Model
         return $this->hasMany(BackupRun::class);
     }
 
+    /** @return BelongsToMany<Device, $this> */
+    public function archivedHistories(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'device_history_links', 'primary_device_id', 'archived_device_id')->withTrashed();
+    }
+
+    /** @return BelongsToMany<Device, $this> */
+    public function historyOwners(): BelongsToMany
+    {
+        return $this->belongsToMany(self::class, 'device_history_links', 'archived_device_id', 'primary_device_id');
+    }
+
     /** @return HasMany<CollectionRun, $this> */
     public function collectionRuns(): HasMany
     {

@@ -15,7 +15,7 @@ class ConfigureSessionSecurity
     public function handle(Request $request, Closure $next): Response
     {
         $canonical = app(CanonicalUrlService::class)->url();
-        $isIpHost = filter_var($request->getHost(), FILTER_VALIDATE_IP) !== false;
+        $isIpHost = CanonicalUrlService::isIpHost($request->getHost());
         $unsafeRecovery = $isIpHost
             && ! $request->isSecure()
             && Schema::hasTable('organizations')

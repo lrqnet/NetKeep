@@ -10,24 +10,36 @@ class CanonicalUrlService
 {
     public function normalize(string $url): string
     {
-        $parts = parse_url($url);
-        $host = (string) ($parts['host'] ?? '');
-        $path = (string) ($parts['path'] ?? '');
-        if (
-            ($parts['scheme'] ?? null) !== 'https'
-            || $host === ''
-            || ! in_array($path, ['', '/'], true)
-            || isset($parts['query'])
-            || isset($parts['fragment'])
-            || isset($parts['user'])
-            || isset($parts['pass'])
-        ) {
+        // Match the entire authority so a malformed IPv6 literal cannot be parsed as a host and port.
+        if (preg_match('~\Ahttps://(\[[a-fA-F0-9:.]+\]|[\pL\pM\pN.-]+)(?::([0-9]{1,5}))?/?\z~u', $url, $parts) !== 1) {
             throw new \InvalidArgumentException('canonical_url_origin_only');
         }
-        $hostValue = str_contains($host, ':') ? "[{$host}]" : strtolower($host);
-        $port = isset($parts['port']) ? ':'.(int) $parts['port'] : '';
+        $host = strtolower($parts[1]);
+        if (! self::isIpHost($host)) {
+            if (str_starts_with($host, '[')) {
+                throw new \InvalidArgumentException('canonical_url_origin_only');
+            }
+            $host = idn_to_ascii($host, IDNA_NONTRANSITIONAL_TO_ASCII | IDNA_USE_STD3_RULES);
+            if ($host === false || filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) === false
+                || preg_match('/(?:\A|\.)[0-9]+\.?\z/', $host)) {
+                throw new \InvalidArgumentException('canonical_url_origin_only');
+            }
+        }
+        $port = isset($parts[2]) ? (int) $parts[2] : null;
+        if ($port !== null && ($port < 1 || $port > 65535)) {
+            throw new \InvalidArgumentException('canonical_url_origin_only');
+        }
 
-        return "https://{$hostValue}{$port}";
+        return 'https://'.$host.($port !== null ? ':'.$port : '');
+    }
+
+    public static function isIpHost(string $host): bool
+    {
+        if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
+            return filter_var(substr($host, 1, -1), FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false;
+        }
+
+        return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false;
     }
 
     public function url(): ?string

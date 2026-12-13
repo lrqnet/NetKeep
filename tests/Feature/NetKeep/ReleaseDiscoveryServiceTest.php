@@ -11,6 +11,7 @@ use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class ReleaseDiscoveryServiceTest extends TestCase
@@ -53,6 +54,37 @@ class ReleaseDiscoveryServiceTest extends TestCase
         $this->assertTrue($state->automatic_eligible);
         $this->assertSame('"release-etag"', $state->etag);
         Queue::assertPushed(SendAlert::class, fn (SendAlert $job): bool => $job->event === 'update');
+    }
+
+    /** @return array<string, array{array<string, mixed>, bool}> */
+    public static function releaseRestrictions(): array
+    {
+        return [
+            'host upgrade' => [['requires_host_steps' => true], false],
+            'missing host policy' => [['requires_host_steps' => null], false],
+            'rollback not tested' => [['rollback_safe' => false], true],
+            'invalid rollback flag' => [['rollback_safe' => 'false'], false],
+            'invalid eligibility flag' => [['automatic_eligible' => 'false'], false],
+            'invalid major' => [['manual_source_majors' => ['1']], false],
+            'unsupported schema' => [['schema' => 2], false],
+            'manual only' => [['automatic_eligible' => false], true],
+        ];
+    }
+
+    /** @param array<string, mixed> $changes */
+    #[DataProvider('releaseRestrictions')]
+    public function test_automatic_eligibility_requires_an_explicit_compatible_policy(array $changes, bool $manual): void
+    {
+        Http::fake([
+            $this->releasesUrl => Http::response([$this->release('v1.0.2')]),
+            $this->manifestUrl => Http::response(array_replace($this->manifest(), $changes)),
+        ]);
+
+        $state = app(ReleaseDiscoveryService::class)->check();
+
+        $this->assertSame('available', $state->status);
+        $this->assertSame($manual, $state->manual_eligible);
+        $this->assertFalse($state->automatic_eligible);
     }
 
     public function test_it_checks_at_most_once_per_hour_unless_forced(): void

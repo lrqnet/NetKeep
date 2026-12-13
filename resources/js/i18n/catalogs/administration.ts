@@ -1,6 +1,27 @@
 import { defineMessages } from './define-messages';
 
 export const administrationMessages = defineMessages({
+    'users.send_again': {
+        en: 'Resend invitation',
+        pt_BR: 'Reenviar convite',
+        es: 'Reenviar invitación',
+    },
+    'users.transport': {
+        en: 'Account email via {{name}}',
+        pt_BR: 'E-mail de conta via {{name}}',
+        es: 'Correo de cuenta por {{name}}',
+    },
+    'users.search': {
+        en: 'Search by name or email',
+        pt_BR: 'Buscar por nome ou e-mail',
+        es: 'Buscar por nombre o correo',
+    },
+    'users.search_button': { en: 'Search', pt_BR: 'Buscar', es: 'Buscar' },
+    'users.no_results': {
+        en: 'No users found.',
+        pt_BR: 'Nenhum usuário encontrado.',
+        es: 'No se encontraron usuarios.',
+    },
     'users.title': { en: 'Users', pt_BR: 'Usuários', es: 'Usuarios' },
     'users.eyebrow': {
         en: 'Access control',
@@ -70,15 +91,20 @@ export const administrationMessages = defineMessages({
         pt_BR: 'Convidar usuário',
         es: 'Invitar usuario',
     },
+    'users.mail_unavailable': {
+        en: 'Application email delivery is not configured. Invitations are unavailable.',
+        pt_BR: 'O envio de e-mail da aplicação não está configurado. Os convites estão indisponíveis.',
+        es: 'El correo de la aplicación no está configurado. Las invitaciones no están disponibles.',
+    },
     'users.send_invite': {
         en: 'Send invitation',
         pt_BR: 'Enviar convite',
         es: 'Enviar invitación',
     },
     'users.invite_hint': {
-        en: 'The link uses the secure password reset flow. Configure SMTP under Integrations for automatic delivery.',
-        pt_BR: 'O link usa o fluxo seguro de redefinição de senha. Configure SMTP em Integrações para envio automático.',
-        es: 'El enlace usa el flujo seguro de restablecimiento de contraseña. Configura SMTP en Integraciones para el envío automático.',
+        en: 'Invitations use the application mail service. Configure its SMTP settings before inviting users; notification channels use separate settings.',
+        pt_BR: 'Os convites usam o serviço de e-mail da aplicação. Configure o SMTP da aplicação antes de convidar usuários; os canais de notificação usam outra configuração.',
+        es: 'Las invitaciones usan el correo de la aplicación. Configura su SMTP antes de invitar usuarios; los canales de notificación usan otra configuración.',
     },
     'users.role.owner_description': {
         en: 'Recovery, updates, and ownership transfer.',
@@ -130,6 +156,11 @@ export const administrationMessages = defineMessages({
         en: 'Inventory synchronized',
         pt_BR: 'Inventário sincronizado',
         es: 'Inventario sincronizado',
+    },
+    'audit.action.integration.inventory_deferred': {
+        en: 'Inventory sync deferred',
+        pt_BR: 'Sincronização de inventário adiada',
+        es: 'Sincronización de inventario aplazada',
     },
     'audit.action.integration.inventory_failed': {
         en: 'Inventory synchronization failed',
@@ -413,9 +444,9 @@ export const administrationMessages = defineMessages({
         es: 'Capacidad de recolección insuficiente',
     },
     'system.capacity_estimate': {
-        en: '{{devices}} approved devices require at least {{cycle}} seconds per cycle; the shortest interval is {{interval}} seconds. Site limits and retries can increase this time.',
-        pt_BR: '{{devices}} equipamentos aprovados exigem ao menos {{cycle}} segundos por ciclo; o menor intervalo é {{interval}} segundos. Limites por site e retries podem aumentar esse tempo.',
-        es: '{{devices}} equipos aprobados requieren al menos {{cycle}} segundos por ciclo; el intervalo más corto es {{interval}} segundos. Los límites por sitio y reintentos pueden aumentar este tiempo.',
+        en: 'Estimated cycle of {{cycle}} s for {{devices}} approved devices. The shortest interval is {{interval}} s.',
+        pt_BR: 'Ciclo estimado de {{cycle}} s para {{devices}} equipamentos aprovados. O menor intervalo é de {{interval}} s.',
+        es: 'Ciclo estimado de {{cycle}} s para {{devices}} equipos aprobados. El intervalo más corto es de {{interval}} s.',
     },
     'system.collection_concurrency': {
         en: 'Global collection concurrency',
@@ -530,9 +561,9 @@ export const administrationMessages = defineMessages({
         es: 'Retención de respaldos completos (días)',
     },
     'system.retention_hint': {
-        en: 'Use 0 for permanent retention. This policy applies to full local/S3 archives; Git configuration history is never automatically deleted.',
-        pt_BR: 'Use 0 para retenção permanente. Esta política alcança arquivos completos locais/S3; o histórico Git de configurações nunca é apagado automaticamente.',
-        es: 'Usa 0 para retención permanente. Esta política se aplica a archivos completos locales/S3; el historial Git de configuraciones nunca se elimina automáticamente.',
+        en: 'Use 0 for permanent retention. This policy applies to full local, S3 and Google Drive archives; Git configuration history is never automatically deleted.',
+        pt_BR: 'Use 0 para retenção permanente. Esta política alcança arquivos completos locais, S3 e Google Drive; o histórico Git de configurações nunca é apagado automaticamente.',
+        es: 'Usa 0 para retención permanente. Esta política se aplica a archivos completos locales, S3 y Google Drive; el historial Git de configuraciones nunca se elimina automáticamente.',
     },
     'system.save': {
         en: 'Save settings',

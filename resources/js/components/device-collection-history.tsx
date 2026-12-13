@@ -13,6 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { Skeleton } from '@/components/ui/skeleton';
 import { isTranslationKey, useI18n } from '@/i18n';
 
 type Artifact = {
@@ -27,6 +28,7 @@ type Artifact = {
 
 type CollectionRun = {
     uuid: string;
+    historical_device?: { id: number; name: string } | null;
     trigger: string;
     status: string;
     attempt: number;
@@ -87,6 +89,7 @@ export function DeviceCollectionHistory({
     const [loadError, setLoadError] = useState(false);
     const [streamError, setStreamError] = useState(false);
     const streamRef = useRef<EventSource | null>(null);
+    const [previousRowCount, setPreviousRowCount] = useState(4);
     const lastEventIdRef = useRef(0);
     const selectedUuid = selected?.uuid;
 
@@ -132,6 +135,11 @@ export function DeviceCollectionHistory({
                 }
 
                 const payload = (await response.json()) as CollectionResponse;
+
+                if (payload.data.length > 0) {
+                    setPreviousRowCount(Math.min(payload.data.length, 6));
+                }
+
                 setRuns(payload.data);
                 setMeta(payload.meta);
                 setSelected((current) => {
@@ -396,20 +404,47 @@ export function DeviceCollectionHistory({
                             </p>
                         )}
 
+                        {loading && runs.length > 0 && (
+                            <p
+                                role="status"
+                                className="text-xs text-muted-foreground"
+                            >
+                                {t('common.loading')}
+                            </p>
+                        )}
                         {loading && runs.length === 0 ? (
-                            <div className="flex justify-center py-10">
-                                <Spinner />
+                            <div
+                                className="space-y-2"
+                                role="status"
+                                aria-label={t('common.loading')}
+                                aria-busy="true"
+                            >
+                                {Array.from(
+                                    { length: previousRowCount },
+                                    (_, index) => (
+                                        <div
+                                            key={index}
+                                            className="space-y-2 rounded-lg border p-4"
+                                        >
+                                            <Skeleton className="h-5 w-32 max-w-full" />
+                                            <Skeleton className="h-4 w-48 max-w-full" />
+                                        </div>
+                                    ),
+                                )}
                             </div>
                         ) : runs.length === 0 ? (
-                            <p className="py-8 text-center text-sm text-muted-foreground">
-                                {t('collections.empty')}
-                            </p>
+                            !loadError && (
+                                <p className="py-8 text-center text-sm text-muted-foreground">
+                                    {t('collections.empty')}
+                                </p>
+                            )
                         ) : (
                             <div className="space-y-2">
                                 {runs.map((run) => (
                                     <button
                                         key={run.uuid}
                                         type="button"
+                                        disabled={loading}
                                         onClick={() => void loadDetails(run)}
                                         className="flex w-full flex-col gap-2 rounded-lg border p-4 text-left transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:flex-row sm:items-center sm:justify-between"
                                     >
@@ -421,6 +456,18 @@ export function DeviceCollectionHistory({
                                                         run.trigger,
                                                     )}
                                                 </Badge>
+                                                {run.historical_device && (
+                                                    <Badge variant="outline">
+                                                        {t(
+                                                            'integrations.collection_from_archive',
+                                                            {
+                                                                name: run
+                                                                    .historical_device
+                                                                    .name,
+                                                            },
+                                                        )}
+                                                    </Badge>
+                                                )}
                                                 <Badge
                                                     variant={
                                                         run.status === 'failed'
@@ -520,8 +567,15 @@ export function DeviceCollectionHistory({
                             {t('collections.select_run')}
                         </p>
                     ) : detailLoading ? (
-                        <div className="flex justify-center py-10">
-                            <Spinner />
+                        <div
+                            className="space-y-3 py-4"
+                            role="status"
+                            aria-label={t('common.loading')}
+                            aria-busy="true"
+                        >
+                            <Skeleton className="h-5 w-36 max-w-full" />
+                            <Skeleton className="h-4 w-52 max-w-full" />
+                            <Skeleton className="h-20 w-full" />
                         </div>
                     ) : (
                         <div className="space-y-5">

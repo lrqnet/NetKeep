@@ -1,6 +1,5 @@
 /.phpunit.cache
 /.cache
-/AGENTS.md
 /bootstrap/ssr
 /node_modules
 /public/build
@@ -11,6 +10,7 @@
 /playwright-report
 /test-results
 /storage/*.key
+/storage/framework/testing-*/
 /storage/pail
 /vendor
 /.secrets

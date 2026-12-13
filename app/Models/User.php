@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\SupportedLocale;
 use App\Enums\UserRole;
+use App\Services\MailDelivery;
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Translation\HasLocalePreference;
@@ -38,6 +39,13 @@ class User extends Authenticatable implements HasLocalePreference, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        if (app(MailDelivery::class)->available()) {
+            parent::sendPasswordResetNotification($token);
+        }
+    }
 
     protected static function booted(): void
     {

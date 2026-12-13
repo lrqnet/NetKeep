@@ -24,9 +24,15 @@ import { isTranslationKey, useI18n } from '@/i18n';
 
 type BackupDestination = {
     id: number;
-    type: 'git' | 's3' | 'local';
+    type: 'git' | 's3' | 'local' | 'google_drive';
     name: string;
     enabled: boolean;
+    minimum_copies: number;
+    last_success: {
+        ran_at: string;
+        size: number | null;
+        checksum: string | null;
+    } | null;
     last_run: {
         status: 'queued' | 'running' | 'completed' | 'failed';
         ran_at: string | null;
@@ -39,16 +45,27 @@ type GitAuthentication = 'token' | 'ssh';
 
 export default function DataProtectionIndex({
     destinations,
+    restoreDrill,
     summary,
+    googleCallbackUrl,
 }: {
     destinations: BackupDestination[];
+    restoreDrill: {
+        status: 'passed' | 'failed';
+        checked_at: string;
+        git_ok: boolean;
+        database_ok: boolean;
+        duration_seconds: number;
+        data_age_seconds: number | null;
+    } | null;
     summary: {
         active: number;
         paused: number;
         failed: number;
     };
+    googleCallbackUrl?: string;
 }) {
-    const { t } = useI18n();
+    const { t, formatDateTime, formatNumber } = useI18n();
 
     return (
         <>
@@ -81,12 +98,75 @@ export default function DataProtectionIndex({
                     />
                 </div>
 
+                <Card className="gap-2">
+                    <CardHeader>
+                        <CardTitle>{t('data_protection.drill')}</CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
+                        {restoreDrill ? (
+                            <>
+                                <Badge
+                                    variant={
+                                        restoreDrill.status === 'passed'
+                                            ? 'secondary'
+                                            : 'destructive'
+                                    }
+                                >
+                                    {t(
+                                        restoreDrill.status === 'passed'
+                                            ? 'data_protection.passed'
+                                            : 'data_protection.failed',
+                                    )}
+                                </Badge>
+                                <time dateTime={restoreDrill.checked_at}>
+                                    {formatDateTime(restoreDrill.checked_at)}
+                                </time>
+                                <span>
+                                    Git ·{' '}
+                                    {t(
+                                        restoreDrill.git_ok
+                                            ? 'data_protection.passed'
+                                            : 'data_protection.failed',
+                                    )}
+                                </span>
+                                <span>
+                                    {t('data_protection.database')} ·{' '}
+                                    {t(
+                                        restoreDrill.database_ok
+                                            ? 'data_protection.passed'
+                                            : 'data_protection.failed',
+                                    )}
+                                </span>
+                                <span>
+                                    {t('data_protection.elapsed', {
+                                        duration: formatNumber(
+                                            restoreDrill.duration_seconds,
+                                        ),
+                                    })}
+                                </span>
+                                {restoreDrill.data_age_seconds !== null && (
+                                    <span>
+                                        {t('data_protection.age', {
+                                            hours: formatNumber(
+                                                restoreDrill.data_age_seconds /
+                                                    3600,
+                                                { maximumFractionDigits: 2 },
+                                            ),
+                                        })}
+                                    </span>
+                                )}
+                            </>
+                        ) : (
+                            t('data_protection.no_drill')
+                        )}
+                    </CardContent>
+                </Card>
                 <PageSection
                     icon={ShieldCheck}
                     title={t('data_protection.destinations')}
                     description={t('data_protection.destinations_description')}
                 >
-                    <div className="grid gap-4 lg:grid-cols-3">
+                    <div className="grid min-w-0 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
                         {destinations.map((destination) => (
                             <DestinationCard
                                 key={destination.id}
@@ -94,12 +174,121 @@ export default function DataProtectionIndex({
                             />
                         ))}
                         <S3DestinationForm />
+                        <GoogleDriveDestinationForm
+                            callbackUrl={googleCallbackUrl}
+                        />
                         <GitDestinationForm />
                         <LocalDestinationForm />
                     </div>
                 </PageSection>
             </div>
         </>
+    );
+}
+
+function GoogleDriveDestinationForm({ callbackUrl }: { callbackUrl?: string }) {
+    const { t } = useI18n();
+    const [encryptionMode, setEncryptionMode] =
+        useState<EncryptionMode>('password');
+
+    return (
+        <Card className="min-w-0 gap-4 border-dashed py-5">
+            <CardHeader>
+                <CardTitle className="text-base">
+                    {t('data_protection.new_google_drive')}
+                </CardTitle>
+            </CardHeader>
+            <CardContent>
+                <Form
+                    action="/data-protection/google-drive/authorize"
+                    method="post"
+                    className="space-y-4"
+                >
+                    {({ processing, errors }) => (
+                        <>
+                            <p className="text-xs text-muted-foreground">
+                                {t('data_protection.google_setup_hint')}
+                            </p>
+                            <p className="text-xs break-all text-muted-foreground">
+                                {t('data_protection.google_redirect')}:{' '}
+                                {callbackUrl ??
+                                    '/data-protection/google-drive/callback'}
+                            </p>
+                            <FormField
+                                label={t('common.name')}
+                                name="name"
+                                maxLength={120}
+                                required
+                                error={errors.name}
+                            />
+                            <FormField
+                                label={t('data_protection.google_client_id')}
+                                name="client_id"
+                                maxLength={1000}
+                                required
+                                error={errors.client_id}
+                            />
+                            <FormField
+                                label={t(
+                                    'data_protection.google_client_secret',
+                                )}
+                                name="client_secret"
+                                type="password"
+                                autoComplete="new-password"
+                                maxLength={10000}
+                                required
+                                error={errors.client_secret}
+                            />
+                            <NativeSelect
+                                label={t('data_protection.recovery')}
+                                name="encryption_mode"
+                                value={encryptionMode}
+                                onChange={(event) =>
+                                    setEncryptionMode(
+                                        event.target.value as EncryptionMode,
+                                    )
+                                }
+                                options={[
+                                    [
+                                        'password',
+                                        t('data_protection.recovery_password'),
+                                    ],
+                                    ['keyfile', t('data_protection.age_key')],
+                                ]}
+                                error={errors.encryption_mode}
+                            />
+                            {encryptionMode === 'password' ? (
+                                <FormField
+                                    label={t(
+                                        'data_protection.recovery_password_min',
+                                    )}
+                                    name="password"
+                                    type="password"
+                                    minLength={16}
+                                    maxLength={10000}
+                                    autoComplete="new-password"
+                                    required
+                                    error={errors.password}
+                                />
+                            ) : (
+                                <FormField
+                                    label={t('data_protection.age_recipient')}
+                                    name="recipient"
+                                    placeholder="age1..."
+                                    maxLength={62}
+                                    required
+                                    error={errors.recipient}
+                                />
+                            )}
+                            <Button className="w-full" disabled={processing}>
+                                {processing && <Spinner />}
+                                {t('data_protection.google_connect')}
+                            </Button>
+                        </>
+                    )}
+                </Form>
+            </CardContent>
+        </Card>
     );
 }
 
@@ -131,7 +320,7 @@ function DestinationCard({ destination }: { destination: BackupDestination }) {
               : 'text-muted-foreground';
 
     return (
-        <Card className="gap-4 py-5">
+        <Card className="min-w-0 gap-4 py-5">
             <CardHeader className="space-y-3">
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-3">
@@ -182,20 +371,88 @@ function DestinationCard({ destination }: { destination: BackupDestination }) {
                                 })}
                             </p>
                         )}
-                        {destination.last_run?.size && (
-                            <p className="mt-0.5 text-xs text-muted-foreground">
+                    </div>
+                </div>
+                {destination.last_success && (
+                    <div className="min-w-0 space-y-1 text-xs text-muted-foreground">
+                        <p>
+                            {t('data_protection.last_success', {
+                                date: formatDateTime(
+                                    destination.last_success.ran_at,
+                                ),
+                            })}
+                        </p>
+                        {destination.last_success.size !== null && (
+                            <p>
                                 {t('data_protection.archive_size', {
                                     size: formatNumber(
-                                        destination.last_run.size / 1024 / 1024,
-                                        {
-                                            maximumFractionDigits: 1,
-                                        },
+                                        destination.last_success.size /
+                                            1024 /
+                                            1024,
+                                        { maximumFractionDigits: 1 },
                                     ),
                                 })}
                             </p>
                         )}
+                        {destination.last_success.checksum && (
+                            <p className="break-all">
+                                SHA-256{' '}
+                                <code className="select-all">
+                                    {destination.last_success.checksum}
+                                </code>
+                            </p>
+                        )}
                     </div>
-                </div>
+                )}
+                {destination.type !== 'git' && (
+                    <Form
+                        action={`/data-protection/destinations/${destination.id}`}
+                        method="patch"
+                        options={{ preserveScroll: true }}
+                        className="space-y-2 border-t pt-3"
+                    >
+                        {({ processing, errors }) => (
+                            <>
+                                <Label htmlFor={`copies-${destination.id}`}>
+                                    {t('data_protection.floor')}
+                                </Label>
+                                <div className="flex gap-2">
+                                    <input
+                                        id={`copies-${destination.id}`}
+                                        name="minimum_copies"
+                                        type="number"
+                                        required
+                                        min={0}
+                                        max={100}
+                                        step={1}
+                                        defaultValue={
+                                            destination.minimum_copies
+                                        }
+                                        className="min-w-0 flex-1 rounded-md border px-2 text-sm"
+                                    />
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={processing}
+                                    >
+                                        {t('data_protection.save')}
+                                    </Button>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    {t('data_protection.cost')}
+                                </p>
+                                {errors.minimum_copies && (
+                                    <p
+                                        role="alert"
+                                        className="text-xs text-destructive"
+                                    >
+                                        {errors.minimum_copies}
+                                    </p>
+                                )}
+                            </>
+                        )}
+                    </Form>
+                )}
                 <div className="grid gap-2 sm:grid-cols-2">
                     <Form
                         action={`/data-protection/destinations/${destination.id}/${action}`}
@@ -264,7 +521,7 @@ function S3DestinationForm() {
         useState<EncryptionMode>('password');
 
     return (
-        <Card className="gap-4 border-dashed py-5">
+        <Card className="min-w-0 gap-4 border-dashed py-5">
             <CardHeader>
                 <CardTitle className="text-base">
                     {t('data_protection.new_s3')}
@@ -379,7 +636,7 @@ function GitDestinationForm() {
         useState<GitAuthentication>('token');
 
     return (
-        <Card className="gap-4 border-dashed py-5">
+        <Card className="min-w-0 gap-4 border-dashed py-5">
             <CardHeader>
                 <CardTitle className="text-base">
                     {t('data_protection.new_git')}
@@ -508,7 +765,7 @@ function LocalDestinationForm() {
     const { t } = useI18n();
 
     return (
-        <Card className="gap-4 border-dashed py-5">
+        <Card className="min-w-0 gap-4 border-dashed py-5">
             <CardHeader>
                 <CardTitle className="text-base">
                     {t('data_protection.local_backup')}

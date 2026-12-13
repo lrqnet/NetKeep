@@ -1,4 +1,4 @@
-import { Form, Head, router, usePage } from '@inertiajs/react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { Crown, Plus, Shield, UserRound, Users } from 'lucide-react';
 import { useId } from 'react';
 import { PageHeader } from '@/components/page-header';
@@ -26,9 +26,21 @@ type Role = { value: AuthUser['role']; label: string };
 export default function UsersIndex({
     users,
     roles,
+    filters,
+    mailAvailable = true,
+    mailTransport,
 }: {
-    users: User[];
+    users: {
+        data: User[];
+        current_page: number;
+        last_page: number;
+        prev_page_url: string | null;
+        next_page_url: string | null;
+    };
     roles: Role[];
+    filters: { search: string };
+    mailAvailable?: boolean;
+    mailTransport?: string | null;
 }) {
     const { auth, availableLocales } = usePage().props;
     const current = auth.user;
@@ -53,8 +65,25 @@ export default function UsersIndex({
                 <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
                     <Card className="gap-0 overflow-hidden py-0">
                         <CardContent className="px-0">
+                            <Form
+                                action="/users"
+                                method="get"
+                                className="flex flex-wrap gap-2 border-b p-4"
+                            >
+                                <Input
+                                    name="search"
+                                    defaultValue={filters.search}
+                                    maxLength={120}
+                                    aria-label={t('users.search')}
+                                    placeholder={t('users.search')}
+                                    className="min-w-0 flex-1"
+                                />
+                                <Button type="submit" variant="outline">
+                                    {t('users.search_button')}
+                                </Button>
+                            </Form>
                             <div className="divide-y">
-                                {users.map((user) => (
+                                {users.data.map((user) => (
                                     <div
                                         key={user.id}
                                         className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-x-4 gap-y-3 px-4 py-5 sm:px-6"
@@ -105,10 +134,13 @@ export default function UsersIndex({
                                                 method="put"
                                                 className="col-span-2 grid w-full min-w-0 gap-3 sm:grid-cols-2"
                                             >
-                                                {({ processing }) => (
+                                                {({ processing, errors }) => (
                                                     <>
                                                         <Input
                                                             name="name"
+                                                            aria-invalid={
+                                                                !!errors.name
+                                                            }
                                                             defaultValue={
                                                                 user.name
                                                             }
@@ -121,6 +153,9 @@ export default function UsersIndex({
                                                         />
                                                         <Input
                                                             name="email"
+                                                            aria-invalid={
+                                                                !!errors.email
+                                                            }
                                                             type="email"
                                                             defaultValue={
                                                                 user.email
@@ -242,6 +277,32 @@ export default function UsersIndex({
                                                                 )}
                                                             </label>
                                                         )}
+                                                        {Object.values(errors)
+                                                            .length > 0 && (
+                                                            <div
+                                                                role="alert"
+                                                                className="col-span-full space-y-1 text-sm text-destructive"
+                                                            >
+                                                                {Object.entries(
+                                                                    errors,
+                                                                ).map(
+                                                                    ([
+                                                                        field,
+                                                                        message,
+                                                                    ]) => (
+                                                                        <p
+                                                                            key={
+                                                                                field
+                                                                            }
+                                                                        >
+                                                                            {
+                                                                                message
+                                                                            }
+                                                                        </p>
+                                                                    ),
+                                                                )}
+                                                            </div>
+                                                        )}
                                                         <Button
                                                             type="submit"
                                                             size="sm"
@@ -259,6 +320,33 @@ export default function UsersIndex({
                                                 )}
                                             </Form>
                                         )}
+                                        {mailAvailable &&
+                                            user.is_active &&
+                                            !user.last_login_at &&
+                                            user.role !== 'owner' &&
+                                            user.id !== current.id && (
+                                                <Form
+                                                    action={`/users/${user.id}/resend-invitation`}
+                                                    method="post"
+                                                    options={{
+                                                        preserveScroll: true,
+                                                    }}
+                                                >
+                                                    {({ processing }) => (
+                                                        <Button
+                                                            variant="outline"
+                                                            size="sm"
+                                                            disabled={
+                                                                processing
+                                                            }
+                                                        >
+                                                            {t(
+                                                                'users.send_again',
+                                                            )}
+                                                        </Button>
+                                                    )}
+                                                </Form>
+                                            )}
                                         {current.role === 'owner' &&
                                             user.role !== 'owner' &&
                                             user.is_active && (
@@ -290,6 +378,65 @@ export default function UsersIndex({
                                     </div>
                                 ))}
                             </div>
+                            {users.data.length === 0 && (
+                                <p className="p-6 text-sm text-muted-foreground">
+                                    {t('users.no_results')}
+                                </p>
+                            )}
+                            {users.last_page > 1 && (
+                                <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4">
+                                    <span className="text-sm text-muted-foreground">
+                                        {t('common.page_of', {
+                                            current: users.current_page,
+                                            total: users.last_page,
+                                        })}
+                                    </span>
+                                    <div className="flex gap-2">
+                                        {users.prev_page_url ? (
+                                            <Button
+                                                asChild
+                                                variant="outline"
+                                                size="sm"
+                                            >
+                                                <Link
+                                                    href={users.prev_page_url}
+                                                >
+                                                    {t('common.previous')}
+                                                </Link>
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                disabled
+                                                variant="outline"
+                                                size="sm"
+                                            >
+                                                {t('common.previous')}
+                                            </Button>
+                                        )}
+                                        {users.next_page_url ? (
+                                            <Button
+                                                asChild
+                                                variant="outline"
+                                                size="sm"
+                                            >
+                                                <Link
+                                                    href={users.next_page_url}
+                                                >
+                                                    {t('common.next')}
+                                                </Link>
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                disabled
+                                                variant="outline"
+                                                size="sm"
+                                            >
+                                                {t('common.next')}
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
 
@@ -309,6 +456,21 @@ export default function UsersIndex({
                             >
                                 {({ processing, errors }) => (
                                     <>
+                                        {mailTransport && (
+                                            <p className="text-sm text-muted-foreground">
+                                                {t('users.transport', {
+                                                    name: mailTransport,
+                                                })}
+                                            </p>
+                                        )}
+                                        {!mailAvailable && (
+                                            <p
+                                                role="alert"
+                                                className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+                                            >
+                                                {t('users.mail_unavailable')}
+                                            </p>
+                                        )}
                                         <Field
                                             label={t('common.name')}
                                             name="name"
@@ -374,7 +536,9 @@ export default function UsersIndex({
                                         </div>
                                         <Button
                                             className="w-full"
-                                            disabled={processing}
+                                            disabled={
+                                                processing || !mailAvailable
+                                            }
                                         >
                                             {processing ? (
                                                 <Spinner />

@@ -28,9 +28,12 @@ const (
 )
 
 var (
-	uuidPattern    = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$`)
-	versionPattern = regexp.MustCompile(`^v?([0-9]+)\.([0-9]+)\.([0-9]+)$`)
-	imagePattern   = regexp.MustCompile(`^(docker\.io/lrqnet/netkeep|docker\.io/lrqnet/netkeep-oxidized|docker\.io/lrqnet/netkeep-updater|postgres:18\.4-bookworm)@sha256:[a-f0-9]{64}$`)
+	uuidPattern     = regexp.MustCompile(`^[a-f0-9]{8}-[a-f0-9]{4}-[1-5][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$`)
+	versionPattern  = regexp.MustCompile(`^v?([0-9]+)\.([0-9]+)\.([0-9]+)$`)
+	imagePattern    = regexp.MustCompile(`^(docker\.io/lrqnet/netkeep|docker\.io/lrqnet/netkeep-oxidized|docker\.io/lrqnet/netkeep-updater|postgres:18\.(?:[7-9]|[1-9][0-9]+)-bookworm)@sha256:[a-f0-9]{64}$`)
+	digestPattern   = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
+	containerID     = regexp.MustCompile(`^[a-f0-9]{12,64}$`)
+	runtimeServices = []string{"app", "oxidized", "sandbox", "worker", "backup-worker", "notification-worker", "scheduler"}
 )
 
 type request struct {
@@ -50,7 +53,7 @@ type manifest struct {
 	ManualSourceMajors       []int    `json:"manual_source_majors"`
 	AutomaticEligible        bool     `json:"automatic_eligible"`
 	RollbackSafe             bool     `json:"rollback_safe"`
-	RequiresHostSteps        bool     `json:"requires_host_steps"`
+	RequiresHostSteps        *bool    `json:"requires_host_steps"`
 	EstimatedDowntimeSeconds int      `json:"estimated_downtime_seconds"`
 	ComposeSHA256            string   `json:"compose_sha256"`
 	Images                   []string `json:"images"`
@@ -65,6 +68,7 @@ type status struct {
 
 type heartbeatState struct {
 	CheckedAt string `json:"checked_at"`
+	Instance  string `json:"instance"`
 }
 
 type composeConfig struct {
@@ -107,6 +111,12 @@ func main() {
 		project:    env("NETKEEP_COMPOSE_PROJECT", "netkeep"),
 	}
 	u.compose = filepath.Join(u.installDir, composeName)
+	if len(os.Args) == 6 && os.Args[1] == "handover" {
+		if err := u.handover(os.Args[2], os.Args[3], os.Args[4], os.Args[5]); err != nil {
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) != 1 || u.run() != nil {
 		os.Exit(1)
 	}
@@ -135,9 +145,14 @@ func (u *updater) run() error {
 }
 
 func (u *updater) heartbeat() {
+	instance, err := os.Hostname()
+	if err != nil || instance == "" {
+		return
+	}
 	for {
-		_ = atomicJSON(filepath.Join(u.exchange, "heartbeat.json"), map[string]string{
-			"checked_at": time.Now().UTC().Format(time.RFC3339),
+		_ = atomicJSON(filepath.Join(u.exchange, "heartbeat.json"), heartbeatState{
+			CheckedAt: time.Now().UTC().Format(time.RFC3339),
+			Instance:  instance,
 		})
 		time.Sleep(30 * time.Second)
 	}
@@ -150,6 +165,10 @@ func heartbeatHealthy(path string, now time.Time) error {
 	var value heartbeatState
 	if err := decodeStrict(path, 4096, &value); err != nil {
 		return err
+	}
+	instance, err := os.Hostname()
+	if err != nil || instance == "" || value.Instance != instance {
+		return errors.New("heartbeat_instance_invalid")
 	}
 	checkedAt, err := time.Parse(time.RFC3339, value.CheckedAt)
 	if err != nil || checkedAt.After(now.Add(30*time.Second)) || checkedAt.Before(now.Add(-2*time.Minute)) {
@@ -187,11 +206,14 @@ func (u *updater) processNext() error {
 }
 
 func (u *updater) process(uuid string) error {
-	requestDir := filepath.Join(u.exchange, "requests", uuid)
-	for _, name := range []string{"request.json", composeName, manifestName, bundleName} {
-		if err := requireRegular(filepath.Join(requestDir, name)); err != nil {
-			return fmt.Errorf("update_file_invalid: %w", err)
-		}
+	// Verify and apply the same private bytes even if the exchange changes.
+	requestDir, err := os.MkdirTemp("", "netkeep-update-*")
+	if err != nil {
+		return errors.New("update_staging_failed")
+	}
+	defer os.RemoveAll(requestDir)
+	if err := stageRequest(filepath.Join(u.exchange, "requests", uuid), requestDir); err != nil {
+		return fmt.Errorf("update_file_invalid: %w", err)
 	}
 	var req request
 	if err := decodeStrict(filepath.Join(requestDir, "request.json"), 65536, &req); err != nil {
@@ -223,7 +245,8 @@ func (u *updater) process(uuid string) error {
 	}
 	identity := "https://github.com/lrqnet/NetKeep/.github/workflows/release.yml@refs/tags/v" + normalizeVersion(signed.Version)
 	if err := command(2*time.Minute, u.installDir, nil,
-		"cosign", "verify-blob", "--offline=true", "--bundle", filepath.Join(requestDir, bundleName),
+		"cosign", "verify-blob", "--trusted-root", "/usr/local/share/netkeep/trusted_root.json",
+		"--bundle", filepath.Join(requestDir, bundleName),
 		"--certificate-identity", identity, "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com", manifestPath,
 	); err != nil {
 		return errors.New("update_signature_invalid")
@@ -263,33 +286,30 @@ func (u *updater) process(uuid string) error {
 	if err := u.apply(environment); err != nil {
 		return u.recover(uuid, previous, environment, signed.RollbackSafe)
 	}
-	if err := u.writeStatus(uuid, "restarting", ""); err != nil {
-		return err
+	previousID, err := u.serviceContainer("updater", environment)
+	if err != nil || u.writeStatus(uuid, "restarting", "") != nil {
+		return errors.New("update_recovery_required")
 	}
-	if err := u.writeStatus(uuid, "succeeded", ""); err != nil {
-		return err
-	}
-	_ = command(2*time.Minute, u.installDir, environment, "docker", "compose", "-f", u.compose, "up", "-d", "updater")
-	return nil
+	return u.startHandover(environment, uuid, signed, previousID)
 }
 
 func (u *updater) apply(environment []string) error {
-	if err := command(5*time.Minute, u.installDir, environment, "docker", "compose", "-f", u.compose, "up", "-d", "--remove-orphans", "init", "postgres"); err != nil {
+	// Quiesce writers before the app entrypoint migrates the database.
+	stop := append([]string{"compose", "-f", u.compose, "stop"}, runtimeServices...)
+	if err := command(5*time.Minute, u.installDir, environment, "docker", stop...); err != nil {
 		return err
 	}
-	if err := u.waitService(environment, "init", true, 2*time.Minute); err != nil {
+	// Compose starts the initialization jobs once, in dependency order.
+	args := append([]string{"compose", "-f", u.compose, "up", "-d", "--no-build", "--pull", "never"}, runtimeServices...)
+	if err := command(15*time.Minute, u.installDir, environment, "docker", args...); err != nil {
 		return err
 	}
-	if err := command(5*time.Minute, u.installDir, environment, "docker", "compose", "-f", u.compose, "up", "-d", "database-init"); err != nil {
-		return err
+	for _, service := range []string{"init", "database-init"} {
+		if err := u.waitService(environment, service, true, 2*time.Minute); err != nil {
+			return err
+		}
 	}
-	if err := u.waitService(environment, "database-init", true, 5*time.Minute); err != nil {
-		return err
-	}
-	if err := command(5*time.Minute, u.installDir, environment, "docker", "compose", "-f", u.compose, "up", "-d", "app", "oxidized", "sandbox", "worker", "scheduler"); err != nil {
-		return err
-	}
-	for _, service := range []string{"app", "oxidized", "sandbox", "worker", "scheduler"} {
+	for _, service := range runtimeServices {
 		if err := u.waitService(environment, service, false, 10*time.Minute); err != nil {
 			return err
 		}
@@ -316,14 +336,35 @@ func (u *updater) validatedCompose(path string, environment []string) ([]string,
 	if json.Unmarshal(output, &config) != nil || len(config.Services) == 0 {
 		return nil, errors.New("update_compose_invalid")
 	}
+	return config.validatedImages()
+}
+
+func (config composeConfig) validatedImages() ([]string, error) {
 	updaterService, ok := config.Services["updater"]
 	if !ok || updaterService.NetworkMode != "none" || len(updaterService.Ports) != 0 {
 		return nil, errors.New("update_updater_isolation_invalid")
 	}
 	socketCount := 0
 	images := map[string]struct{}{}
+	for _, name := range append([]string{"init", "database-init", "postgres", "updater"}, runtimeServices...) {
+		if _, ok := config.Services[name]; !ok {
+			return nil, errors.New("update_service_missing")
+		}
+	}
 	for name, service := range config.Services {
-		if service.Image == "" || !imagePattern.MatchString(service.Image) {
+		expected := "docker.io/lrqnet/netkeep@"
+		switch name {
+		case "updater":
+			expected = "docker.io/lrqnet/netkeep-updater@"
+		case "oxidized", "sandbox":
+			expected = "docker.io/lrqnet/netkeep-oxidized@"
+		case "postgres":
+			expected = "postgres:18."
+		case "init", "database-init", "app", "worker", "backup-worker", "notification-worker", "scheduler", "recovery":
+		default:
+			return nil, errors.New("update_service_unknown")
+		}
+		if !strings.HasPrefix(service.Image, expected) || !imagePattern.MatchString(service.Image) {
 			return nil, errors.New("update_image_untrusted")
 		}
 		images[service.Image] = struct{}{}
@@ -402,15 +443,29 @@ func (u *updater) currentPorts() (publishedPorts, error) {
 }
 
 func (u *updater) serviceContainer(service string, environment []string) (string, error) {
-	output, err := commandOutput(30*time.Second, u.installDir, environment, "docker", "ps", "--filter", "label=com.docker.compose.project="+u.project, "--filter", "label=com.docker.compose.service="+service, "--format", "{{.ID}}")
+	args := []string{"ps", "--filter", "label=com.docker.compose.project=" + u.project, "--filter", "label=com.docker.compose.service=" + service, "--format", `{{.ID}} {{.Label "com.docker.compose.oneoff"}}`}
+	if service == "init" || service == "database-init" {
+		args = append(args, "--all")
+	}
+	output, err := commandOutput(30*time.Second, u.installDir, environment, "docker", args...)
 	if err != nil {
 		return "", err
 	}
-	ids := strings.Fields(string(output))
-	if len(ids) != 1 {
+	var id string
+	for _, row := range strings.Split(string(output), "\n") {
+		fields := strings.Fields(row)
+		if len(fields) == 0 || (len(fields) == 2 && strings.EqualFold(fields[1], "true")) {
+			continue
+		}
+		if id != "" || !containerID.MatchString(fields[0]) {
+			return "", errors.New("update_container_state_invalid")
+		}
+		id = fields[0]
+	}
+	if id == "" {
 		return "", errors.New("update_container_state_invalid")
 	}
-	return ids[0], nil
+	return id, nil
 }
 
 func (u *updater) waitService(environment []string, service string, completed bool, timeout time.Duration) error {
@@ -425,7 +480,7 @@ func (u *updater) waitService(environment []string, service string, completed bo
 				if completed && len(parts) >= 2 && parts[0] == "exited" && parts[len(parts)-1] == "0" {
 					return nil
 				}
-				if !completed && len(parts) >= 1 && parts[0] == "running" && (len(parts) == 2 || parts[1] == "healthy") {
+				if !completed && len(parts) == 3 && parts[0] == "running" && parts[1] == "healthy" {
 					return nil
 				}
 			}
@@ -449,7 +504,7 @@ func validateManifest(value manifest, req request) error {
 		return errors.New("update_manifest_version_invalid")
 	}
 	minimum := normalizeVersion(value.MinimumSourceVersion)
-	if minimum == "" || compareVersions(req.FromVersion, minimum) < 0 || value.RequiresHostSteps {
+	if _, _, _, valid := versionParts(minimum); !valid || compareVersions(req.FromVersion, minimum) < 0 || value.RequiresHostSteps == nil || *value.RequiresHostSteps {
 		return errors.New("update_source_unsupported")
 	}
 	major, _, _, ok := versionParts(req.FromVersion)
@@ -457,10 +512,10 @@ func validateManifest(value manifest, req request) error {
 		return errors.New("update_source_unsupported")
 	}
 	targetMajor, _, _, _ := versionParts(req.ToVersion)
-	if req.Trigger == "automatic" && (targetMajor != major || !value.AutomaticEligible) {
+	if req.Trigger == "automatic" && (targetMajor != major || !value.AutomaticEligible || !value.RollbackSafe) {
 		return errors.New("update_automatic_rejected")
 	}
-	if !regexp.MustCompile(`^sha256:[a-f0-9]{64}$`).MatchString(value.ComposeSHA256) || len(value.Images) < 3 {
+	if !digestPattern.MatchString(value.ComposeSHA256) || len(value.Images) != 4 {
 		return errors.New("update_manifest_invalid")
 	}
 	seen := map[string]struct{}{}
@@ -599,11 +654,21 @@ func atomicJSON(path string, value any) error {
 	if err != nil {
 		return err
 	}
-	temporary := path + ".partial"
-	if err := os.WriteFile(temporary, append(data, '\n'), 0660); err != nil {
+	file, err := os.CreateTemp(filepath.Dir(path), ".netkeep-*.partial")
+	if err != nil {
 		return err
 	}
-	return os.Rename(temporary, path)
+	defer os.Remove(file.Name())
+	if _, err = file.Write(append(data, '\n')); err == nil {
+		err = file.Chmod(0640)
+	}
+	if closeErr := file.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(file.Name(), path)
 }
 
 func digestFile(path string) string {

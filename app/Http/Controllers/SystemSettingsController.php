@@ -3,13 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\DangerousFeature;
-use App\Enums\DeviceApprovalStatus;
 use App\Enums\SupportedLocale;
-use App\Models\Device;
 use App\Models\Organization;
 use App\Services\AuditLogger;
 use App\Services\CaddyTlsConfigService;
 use App\Services\CanonicalUrlService;
+use App\Services\CollectionCoverage;
 use App\Services\OxidizedEngineConfigService;
 use App\Services\SessionRevoker;
 use DateTimeZone;
@@ -23,23 +22,15 @@ use Laravel\Passkeys\Passkeys;
 
 class SystemSettingsController extends Controller
 {
-    public function index(): Response
+    public function index(CollectionCoverage $coverage): Response
     {
         $organization = Organization::query()->firstOrFail();
         $settings = $organization->settings ?? [];
-        $approvedDevices = Device::query()
-            ->where('enabled', true)
-            ->where('approval_status', DeviceApprovalStatus::Approved);
-        $deviceCount = (clone $approvedDevices)->count();
-        $shortestInterval = (clone $approvedDevices)->min('backup_interval');
 
         return Inertia::render('system/index', [
             'organization' => $organization,
             'timezones' => DateTimeZone::listIdentifiers(),
-            'collectionCapacity' => [
-                'deviceCount' => $deviceCount,
-                'shortestInterval' => is_numeric($shortestInterval) ? (int) $shortestInterval : null,
-            ],
+            'collectionCapacity' => $coverage->report()['capacity'],
             'dangerousFeatures' => collect(DangerousFeature::cases())->mapWithKeys(
                 fn (DangerousFeature $feature): array => [
                     $feature->value => (bool) data_get($settings, "dangerous_features.{$feature->value}.enabled", false),

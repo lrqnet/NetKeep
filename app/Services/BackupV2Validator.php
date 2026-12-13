@@ -46,14 +46,15 @@ class BackupV2Validator
             }
         }
 
-        $this->validateDatabase($root, $manifest['database'] ?? null);
+        $this->validateDatabase($root, $manifest['database'] ?? null, $actualHashes);
         $this->validateSecrets($root);
-        $this->validateVersion((string) ($manifest['netkeep_version'] ?? ''));
+        $this->validateVersion($manifest['netkeep_version'] ?? null);
 
         return $manifest;
     }
 
-    private function validateDatabase(string $root, mixed $database): void
+    /** @param array<string, string> $actualHashes */
+    private function validateDatabase(string $root, mixed $database, array $actualHashes): void
     {
         if (
             ! is_array($database)
@@ -64,11 +65,18 @@ class BackupV2Validator
         ) {
             throw new RuntimeException('restore_database_manifest_invalid');
         }
+        $chunks = array_filter($actualHashes, static fn (string $path): bool => str_starts_with($path, 'database/'), ARRAY_FILTER_USE_KEY);
+        if (count($chunks) !== $database['chunks']) {
+            throw new RuntimeException('restore_database_chunk_set_mismatch');
+        }
         $hash = hash_init('sha256');
         $bytes = 0;
         for ($index = 1; $index <= $database['chunks']; $index++) {
-            $path = $root.'/'.sprintf('database/%08d.sqlpart', $index);
-            $input = fopen($path, 'rb');
+            $path = sprintf('database/%08d.sqlpart', $index);
+            if (! isset($chunks[$path])) {
+                throw new RuntimeException('restore_database_chunk_set_mismatch');
+            }
+            $input = fopen($root.'/'.$path, 'rb');
             if ($input === false) {
                 throw new RuntimeException('restore_database_chunk_missing');
             }
@@ -106,16 +114,24 @@ class BackupV2Validator
         }
     }
 
-    private function validateVersion(string $backupVersion): void
+    private function validateVersion(mixed $backupVersion): void
     {
-        $current = (string) config('netkeep.version');
-        if ($current === 'dev' || $backupVersion === 'dev') {
-            return;
-        }
-        preg_match('/^(\d+)/', $current, $currentMatch);
-        preg_match('/^(\d+)/', $backupVersion, $backupMatch);
-        if (($currentMatch[1] ?? null) !== ($backupMatch[1] ?? null)) {
+        $current = $this->majorVersion(config('netkeep.version'));
+        $backup = $this->majorVersion($backupVersion);
+        if ($current !== null && $backup !== null && $current !== $backup) {
             throw new RuntimeException('restore_major_version_incompatible');
         }
+    }
+
+    private function majorVersion(mixed $version): ?int
+    {
+        if ($version === 'dev') {
+            return null;
+        }
+        if (! is_string($version) || ReleaseVersion::normalize($version) === null) {
+            throw new RuntimeException('restore_major_version_incompatible');
+        }
+
+        return ReleaseVersion::major($version);
     }
 }

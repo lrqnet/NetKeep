@@ -7,6 +7,17 @@ mode="${1:-chromium}"
 
 cd "$root"
 
+if [[ ! "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
+    echo 'Invalid Compose project name.' >&2
+    exit 2
+fi
+
+# Keep local deployment profiles and mail credentials out of the test stack.
+export COMPOSE_DISABLE_ENV_FILE=true COMPOSE_PROFILES=''
+export MAIL_MAILER=log MAIL_HOST=127.0.0.1 MAIL_USERNAME='' MAIL_PASSWORD=''
+export MAIL_FROM_ADDRESS=hello@example.com MAIL_FROM_NAME=NetKeep
+export RESEND_API_KEY='' SENDGRID_API_KEY='' MANDRILL_API_KEY=''
+export NETKEEP_LAB_PANOS_API=false NETKEEP_LAB_PANOS_API_IPS=''
 export NETKEEP_BIND_IP=127.0.0.1
 export NETKEEP_HTTP_PORT="${NETKEEP_E2E_HTTP_PORT:-18081}"
 export NETKEEP_HTTPS_PORT="${NETKEEP_E2E_HTTPS_PORT:-18444}"
@@ -24,6 +35,35 @@ compose=(
     --file compose.yaml
     --file compose.dev.yaml
     --file compose.e2e.yaml
+)
+
+run_restore_drill() (
+    set -euo pipefail
+    umask 077
+    local project_app database database_image folder
+    [[ "$NETKEEP_E2E_DRILL_IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
+    project_app="$("${compose[@]}" ps -q app)"
+    database="$("${compose[@]}" ps -q postgres)"
+    # The drill is pinned to the local daemon, even when Compose has a custom context.
+    [[ "$project_app" =~ ^[0-9a-f]{64}$ && "$database" =~ ^[0-9a-f]{64}$ ]]
+    database_image="$(docker --host unix:///var/run/docker.sock inspect --format '{{.Image}}' "$database")"
+    [[ "$database_image" =~ ^sha256:[0-9a-f]{64}$ ]]
+    folder="$(mktemp -d /tmp/netkeep-e2e-drill.XXXXXXXX)"
+    trap 'rm -rf -- "$folder"' EXIT
+    # Read from the running container so this also works with a tmpfs inbox.
+    read_fixture() {
+        docker --host unix:///var/run/docker.sock exec "$project_app" sh -ec \
+            'test -f "$1" && test ! -L "$1" && exec cat "$1"' sh "/var/lib/netkeep/restore-inbox/$1"
+    }
+    read_fixture e2e-s3-backup.nkb > "$folder/input.nkb"
+    read_fixture e2e-s3-password > "$folder/password"
+    [[ -s "$folder/input.nkb" && -s "$folder/password" ]]
+    # Only the encrypted fixture is mounted for UID 20000. The host directory remains private.
+    chmod 0444 "$folder/input.nkb"
+    chmod 0600 "$folder/password"
+    python3 scripts/restore-drill.py --archive "$folder/input.nkb" --password-file "$folder/password" \
+        --app-image "$NETKEEP_E2E_DRILL_IMAGE_ID" --postgres-image "$database_image" > "$folder/result.json"
+    "${compose[@]}" exec --no-TTY app php artisan netkeep:restore-drill-import < "$folder/result.json"
 )
 
 wait_for_healthy() {
@@ -76,7 +116,14 @@ wait_for_https() {
     return 1
 }
 
-"${compose[@]}" down --volumes --remove-orphans
+# Reject collisions before any mutation, including stopped installations.
+containers="$(docker ps -aq --filter "label=com.docker.compose.project=$project")"
+volumes="$(docker volume ls -q --filter "name=^${project}_")"
+networks="$(docker network ls -q --filter "name=^${project}_")"
+if [[ -n "$containers" || -n "$volumes" || -n "$networks" ]]; then
+    echo "Compose project $project is already in use. Choose a fresh NETKEEP_E2E_PROJECT." >&2
+    exit 1
+fi
 if [[ "${NETKEEP_E2E_BUILD:-true}" == 'false' ]]; then
     "${compose[@]}" up --detach --no-build --wait
 else
@@ -95,10 +142,11 @@ npx playwright test --project=setup
 wait_for_healthy app
 wait_for_https
 
+export NETKEEP_E2E_RUNTIME=true
 if [[ "$mode" == "all" ]]; then
-    npm run test:e2e:all -- --no-deps
+    npm run test:e2e:all -- --no-deps --project=update-runtime
 else
-    npm run test:e2e:chromium -- --no-deps
+    npm run test:e2e:chromium -- --no-deps --project=update-runtime
 fi
 
 diagnostic_status="$(
@@ -170,6 +218,9 @@ test -n "$device_uuid"
     grep -q 'hostname NETKEEP-E2E'
 
 "${compose[@]}" exec --no-TTY app php artisan test --testsuite=Integration
+if [[ -n "${NETKEEP_E2E_DRILL_IMAGE_ID:-}" ]]; then
+    run_restore_drill
+fi
 
 prepare_output="$(
     "${compose[@]}" --profile recovery run --rm --no-deps recovery \
@@ -195,8 +246,10 @@ wait_for_healthy app
 "${compose[@]}" restart oxidized sandbox
 wait_for_healthy oxidized
 wait_for_healthy sandbox
-"${compose[@]}" restart worker scheduler
+"${compose[@]}" restart worker backup-worker notification-worker scheduler
 wait_for_healthy worker
+wait_for_healthy backup-worker
+wait_for_healthy notification-worker
 wait_for_healthy scheduler
 
 preserved="$(

@@ -12,7 +12,10 @@ return [
         'viewer' => 'Viewer',
     ],
     'users' => [
-        'invite_sent' => 'Invitation sent by email.',
+        'reset_requested' => 'If the account is active and email is available, you will receive a recovery link.',
+        'invite_sent' => 'The mail service accepted the invitation. Inbox delivery is unconfirmed.',
+        'resend_failed' => 'The invitation could not be sent. Check the mail service or wait before retrying.',
+        'mail_unavailable' => 'Email delivery is not configured. Configure the application mail service before inviting users.',
         'invite_manual' => 'The user was created, but the email could not be sent. Configure SMTP and resend password recovery.',
         'updated' => 'User updated.',
         'ownership_transferred' => 'Ownership transferred.',
@@ -35,6 +38,7 @@ return [
         'in_use' => 'This profile is still assigned to devices.',
     ],
     'devices' => [
+        'api_model_blocked' => 'The FTD driver can delete an existing export on the device and create an unencrypted file. It stays blocked. The native PAN-OS API driver can put credentials in URLs and is also blocked.',
         'created' => 'Device added.',
         'updated' => 'Device updated.',
         'deleted' => 'Device disabled. Its history was preserved.',
@@ -87,10 +91,16 @@ return [
     'integrations' => [
         'url_credentials' => 'The URL cannot contain credentials.',
         'inventory_created' => 'Inventory source created.',
-        'sync_completed' => 'Synchronization completed: :created new, :updated updated.',
+        'inventory_updated' => 'Inventory source updated.',
+        'conflict_resolved' => 'Inventory conflict linked to the selected device.',
+        'conflict_unresolved' => 'The conflict could not be resolved. Check the selected IP and source, and wait for active or queued collections to finish.',
+        'sync_completed' => 'Synchronization completed: :created new, :updated existing processed, :linked linked, :conflicts conflicts, :filtered filtered, :disabled disabled.',
+        'sync_restoring' => 'A restore is in progress. Try syncing the inventory when it finishes.',
+        'sync_deferred' => 'Another inventory sync is in progress. Try again when it finishes.',
         'sync_failed' => 'Inventory synchronization failed. Review the source settings and try again.',
     ],
     'notifications' => [
+        'channel_updated' => 'Channel updated.',
         'channel_created' => 'Notification channel created.',
         'channel_enabled' => 'Notification channel enabled.',
         'channel_paused' => 'Notification channel paused.',
@@ -102,6 +112,8 @@ return [
         'smtp_port_confirmation_invalid' => 'The custom SMTP port confirmation does not match.',
     ],
     'data_protection' => [
+        'retention_updated' => 'Retention updated.',
+        'google_authorization_failed' => 'Google Drive authorization failed. Please try again.',
         'destination_created' => 'Data protection destination created.',
         'destination_enabled' => 'Data protection destination enabled.',
         'destination_paused' => 'Data protection destination paused.',
@@ -151,6 +163,9 @@ return [
         'deleted' => 'Item removed. Devices and history were preserved.',
     ],
     'config' => [
+        'window_conflict' => 'Enter a valid window that does not overlap another window.',
+        'invalid_change' => 'Compare two consecutive versions of this device, from older to newer.',
+        'ticket_required' => 'Enter a ticket ID or use a maintenance window.',
         'history_unavailable' => 'The configuration history is temporarily unavailable. Try again after checking the application and Oxidized services.',
     ],
     'system' => [
@@ -169,6 +184,8 @@ return [
         'request_ready' => 'The encrypted restore request is ready for local validation.',
     ],
     'alerts' => [
+        'change_outside_window' => 'The configuration of :device changed outside a maintenance window.',
+        'ssh_host_key_changed' => 'SSH host key changed for :device. Collection is paused pending approval.',
         'overdue' => 'Collection for :device is overdue.',
         'backup_completed' => 'Encrypted backup completed for :destination.',
         'backup_failed' => 'The encrypted backup failed.',

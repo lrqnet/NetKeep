@@ -3,6 +3,34 @@
 Todas as mudanças relevantes serão registradas aqui. O projeto segue
 [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-13
+
+### Adições
+
+- Cobertura e capacidade de coleta por site, com filtros de atraso e falha.
+- Revisão de alterações Git com janela de manutenção, chamado e reconhecimento auditado.
+- Ensaio isolado de restauração com verificação do PostgreSQL e Git e importação do resultado.
+- Cópias cifradas no Google Drive, retenção mínima por destino e conferência do SHA-256.
+- Configuração de alertas e e-mails de conta por SMTP, Resend, SendGrid e Mailchimp Transactional. O inventário de canais inclui tentativas de entrega.
+- Aviso de mudança da chave SSH e exigência de nova aprovação do equipamento.
+
+### Correções
+
+- Retomada de rollback interrompido, preservação da manutenção de outra operação e validação de todas as partes SQL.
+- Redução do pico de memória no catálogo enviado ao Oxidized com leitura de 500 equipamentos por lote.
+- Correlação dos eventos do Oxidized após filas longas e retentativas. A recarga mantém os pedidos pendentes para configurações aprovadas sem alteração.
+- Processamento de backups e notificações em filas próprias e sincronização de inventário em segundo plano.
+- Isolamento das credenciais, imagens e volumes do laboratório de inventário, sem acesso ao socket Docker nos contêineres.
+- Proteção do histórico ao reutilizar um IP e recusa de páginas incompletas ou arquivos de inventário truncados.
+- Ativação de HTTPS por IP em instalações novas e melhorias de acessibilidade no painel e na tela de sistema.
+
+### Plataforma e publicação
+
+- Atualização do Oxidized para 0.38.1 com modelos nativos, oxidized-web 0.19.0 e testes de regressão.
+- Atualização do PostgreSQL para 18.7 e da ferramenta de compilação Go para 1.27.5.
+- Correções de segurança de PHP, dependências da aplicação e ferramentas de desenvolvimento.
+- Migração assistida da v1.0.13 com preparação do updater por script assinado e início pelo proprietário no painel. A atualização pelo terminal permanece disponível. As duas opções exigem backup externo e mantêm o rollback automático desativado. Consulte o [guia de atualização](docs/UPGRADE.md).
+
 ## [1.0.13] - 2026-11-06
 
 ### Fixed

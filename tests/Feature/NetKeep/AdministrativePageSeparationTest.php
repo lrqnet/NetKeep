@@ -73,7 +73,7 @@ class AdministrativePageSeparationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->component('integrations/index')
-                ->has('inventorySources', 1)
+                ->has('inventorySources.data', 1)
                 ->missing('channels')
                 ->missing('destinations'));
 

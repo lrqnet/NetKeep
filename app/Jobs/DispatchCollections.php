@@ -3,11 +3,11 @@
 namespace App\Jobs;
 
 use App\Services\CollectionOrchestrator;
-use Illuminate\Contracts\Queue\ShouldBeUnique;
+use Illuminate\Contracts\Queue\ShouldBeUniqueUntilProcessing;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 
-class DispatchCollections implements ShouldBeUnique, ShouldQueue
+class DispatchCollections implements ShouldBeUniqueUntilProcessing, ShouldQueue
 {
     use Queueable;
 
@@ -17,8 +17,20 @@ class DispatchCollections implements ShouldBeUnique, ShouldQueue
 
     public int $uniqueFor = 30;
 
+    public bool $refillOnly = false;
+
+    public function __construct(bool $refillOnly = false)
+    {
+        $this->refillOnly = $refillOnly;
+    }
+
+    public function uniqueId(): string
+    {
+        return $this->refillOnly ? 'refill' : 'tick';
+    }
+
     public function handle(CollectionOrchestrator $orchestrator): void
     {
-        $orchestrator->tick();
+        $orchestrator->tick($this->refillOnly);
     }
 }

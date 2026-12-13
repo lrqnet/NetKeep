@@ -1,6 +1,126 @@
 import { defineMessages } from './define-messages';
 
 export const notificationMessages = defineMessages({
+    'notifications.event.change_outside_window': {
+        en: 'Change outside a maintenance window',
+        pt_BR: 'Mudança fora da janela de manutenção',
+        es: 'Cambio fuera de la ventana de mantenimiento',
+    },
+    'notifications.edit': {
+        en: 'Edit events and credentials',
+        pt_BR: 'Editar eventos e credenciais',
+        es: 'Editar eventos y credenciales',
+    },
+    'notifications.replace': {
+        en: 'New credential (leave empty to keep the current one)',
+        pt_BR: 'Nova credencial (em branco mantém a atual)',
+        es: 'Nueva credencial (vacío conserva la actual)',
+    },
+    'notifications.secret': {
+        en: 'Webhook signing secret',
+        pt_BR: 'Segredo de assinatura do webhook',
+        es: 'Secreto de firma del webhook',
+    },
+    'notifications.password': {
+        en: 'SMTP password',
+        pt_BR: 'Senha SMTP',
+        es: 'Contraseña SMTP',
+    },
+    'notifications.token': {
+        en: 'Telegram bot token',
+        pt_BR: 'Token do bot do Telegram',
+        es: 'Token del bot de Telegram',
+    },
+    'notifications.key': {
+        en: 'API key',
+        pt_BR: 'Chave de API',
+        es: 'Clave de API',
+    },
+    'notifications.from': {
+        en: 'Sender email',
+        pt_BR: 'E-mail do remetente',
+        es: 'Correo del remitente',
+    },
+    'notifications.to': {
+        en: 'Recipient email',
+        pt_BR: 'E-mail do destinatário',
+        es: 'Correo del destinatario',
+    },
+    'notifications.save': {
+        en: 'Save changes',
+        pt_BR: 'Salvar alterações',
+        es: 'Guardar cambios',
+    },
+    'notifications.latest': {
+        en: 'Latest alert',
+        pt_BR: 'Alerta mais recente',
+        es: 'Última alerta',
+    },
+    'notifications.attempts': {
+        en: 'Attempts · {{count}}',
+        pt_BR: 'Tentativas · {{count}}',
+        es: 'Intentos · {{count}}',
+    },
+    'notifications.status.queued': {
+        en: 'Queued',
+        pt_BR: 'Na fila',
+        es: 'En cola',
+    },
+    'notifications.status.sending': {
+        en: 'Sending',
+        pt_BR: 'Enviando',
+        es: 'Enviando',
+    },
+    'notifications.status.accepted': {
+        en: 'Accepted by service',
+        pt_BR: 'Aceito pelo serviço',
+        es: 'Aceptado por el servicio',
+    },
+    'notifications.status.retrying': {
+        en: 'Waiting to retry',
+        pt_BR: 'Aguardando nova tentativa',
+        es: 'Esperando reintento',
+    },
+    'notifications.status.failed': {
+        en: 'Failed',
+        pt_BR: 'Falhou',
+        es: 'Falló',
+    },
+    'notifications.status.cancelled': {
+        en: 'Cancelled',
+        pt_BR: 'Cancelado',
+        es: 'Cancelado',
+    },
+    'notifications.reason.mail_authentication': {
+        en: 'Check API permissions',
+        pt_BR: 'Confira as permissões da API',
+        es: 'Revisa los permisos de la API',
+    },
+    'notifications.reason.mail_rate_limited': {
+        en: 'Provider rate limit',
+        pt_BR: 'Limite de envios do provedor',
+        es: 'Límite del proveedor',
+    },
+    'notifications.reason.mail_unavailable': {
+        en: 'Service unavailable',
+        pt_BR: 'Serviço indisponível',
+        es: 'Servicio no disponible',
+    },
+    'notifications.reason.mail_rejected': {
+        en: 'Provider rejected message',
+        pt_BR: 'Provedor recusou a mensagem',
+        es: 'El proveedor rechazó el mensaje',
+    },
+    'notifications.reason.delivery_failed': {
+        en: 'Delivery attempt failed',
+        pt_BR: 'Tentativa de envio falhou',
+        es: 'Falló el intento de envío',
+    },
+    'notifications.event.ssh_host_key_changed': {
+        en: 'SSH host key changed',
+        pt_BR: 'Mudança de chave SSH',
+        es: 'Cambio de clave SSH',
+    },
     'notifications.title': {
         en: 'Notifications',
         pt_BR: 'Notificações',

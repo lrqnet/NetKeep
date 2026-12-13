@@ -17,7 +17,7 @@ use App\Services\SandboxOxidizedClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
-use Mockery;
+use Illuminate\Support\Sleep;
 use Tests\TestCase;
 
 class CustomModelTest extends TestCase
@@ -90,7 +90,7 @@ class CustomModelTest extends TestCase
         $model = $this->model($owner);
         $device = $this->device($model->slug);
 
-        $publisher = Mockery::mock(CustomModelPublisher::class);
+        $publisher = $this->mock(CustomModelPublisher::class);
         $publisher->shouldReceive('validate')->once()->andReturnNull();
         $publisher->shouldReceive('publishTo')->once()->andReturn('previous Ruby');
         $publisher->shouldReceive('rollbackFrom')->once()->withArgs(
@@ -99,20 +99,30 @@ class CustomModelTest extends TestCase
                 && $path === (string) config('netkeep.sandbox.config_path'),
         );
 
-        $oxidized = Mockery::mock(SandboxOxidizedClient::class);
+        $oxidized = $this->mock(SandboxOxidizedClient::class);
         $oxidized->shouldReceive('reload')->twice()->andReturnTrue();
         $oxidized->shouldReceive('collect')->once()->with($device->uuid)->andReturnTrue();
-        $oxidized->shouldReceive('nodes')->once()->andReturn([[
-            'name' => $device->uuid,
-            'last' => [
-                'status' => 'success',
-                'end' => now()->addSecond()->toIso8601String(),
-            ],
-        ]]);
+        $previousFailure = now()->subMinute()->toISOString();
+        $oxidized->shouldReceive('nodes')->twice()->andReturnUsing(
+            fn (): array => [[
+                'name' => $device->uuid,
+                'last' => ['status' => 'failed', 'end' => $previousFailure],
+            ]],
+            fn (): array => [[
+                'name' => $device->uuid,
+                'last' => ['status' => 'success', 'end' => now()->toISOString()],
+            ]],
+        );
 
-        (new TestCustomModel($model->id, $device->id))->handle($publisher, $oxidized);
+        Sleep::fake();
+        try {
+            $this->app->call([new TestCustomModel($model->id, $device->id), 'handle']);
+        } finally {
+            Sleep::fake(false);
+        }
 
         $this->assertSame('passed', $model->refresh()->last_test_status);
+        $this->assertSame('sandbox_collection_passed', $model->last_test_message);
         $this->assertNotNull($model->last_tested_at);
     }
 

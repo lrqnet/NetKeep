@@ -17,7 +17,7 @@ import (
 const (
 	controllerAddress = ":8890"
 	tokenPath         = "/home/oxidized/.config/oxidized/.netkeep-token"
-	oxidizedCommand   = "/usr/local/bin/oxidized"
+	sandboxLauncher   = "/usr/local/share/netkeep-oxidized/sandbox.rb"
 )
 
 type restarter interface {
@@ -62,7 +62,7 @@ func (m *processManager) Stop() error {
 }
 
 func (m *processManager) startLocked() error {
-	command := exec.Command(oxidizedCommand)
+	command := exec.Command("ruby", sandboxLauncher)
 	command.Stdout = os.Stdout
 	command.Stderr = os.Stderr
 	command.Env = os.Environ()

@@ -27,7 +27,7 @@ class CollectionTraceController extends Controller
         $response = Inertia::render('collection-runs/trace', [
             'run' => [
                 'uuid' => $run->uuid,
-                'device_id' => $run->device_id,
+                'device_id' => $run->device->trashed() ? ($run->device->historyOwners()->value('devices.id') ?? $run->device_id) : $run->device_id,
                 'device_name' => $run->device->name,
                 'expires_at' => $artifact->expires_at->toIso8601String(),
                 'truncated' => $artifact->truncated,

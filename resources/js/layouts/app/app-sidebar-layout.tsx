@@ -5,6 +5,7 @@ import { AppShell } from '@/components/app-shell';
 import { AppSidebar } from '@/components/app-sidebar';
 import { AppSidebarHeader } from '@/components/app-sidebar-header';
 import { FlashMessages } from '@/components/flash-messages';
+import { NavigationContent } from '@/components/navigation-content';
 import { UpdateOperationBanner } from '@/components/update-operation-banner';
 import { useI18n } from '@/i18n';
 import type { AppLayoutProps } from '@/types';
@@ -36,7 +37,7 @@ export default function AppSidebarLayout({
                         </div>
                     </div>
                 )}
-                {children}
+                <NavigationContent>{children}</NavigationContent>
             </AppContent>
         </AppShell>
     );

@@ -4,16 +4,15 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
   schedule:
     - cron: '31 4 * * 1'
 
 permissions:
-  actions: read
   contents: read
-  security-events: write
 
 jobs:
-  dependencies:
+  composer:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -24,17 +23,37 @@ jobs:
           php-version: '8.4.28'
       - name: Verify patched PHP runtime
         run: php scripts/check-php-security.php
+      - name: Composer advisory report
+        run: composer audit --locked --no-interaction
+
+  npm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '22'
           cache: npm
-      - name: Composer advisory report
-        run: composer audit --locked --no-interaction
       - name: npm advisory report
         run: npm audit --audit-level=moderate
 
+  release-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Test signed release policy
+        run: sh scripts/test-release-policy.sh
+
   filesystem:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -86,13 +105,15 @@ jobs:
           if-no-files-found: warn
 
   image:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        name: [netkeep, netkeep-oxidized, netkeep-updater]
         include:
           - name: netkeep
-            build: docker build --target production -t netkeep:scan .
+            build: docker build --target production --build-arg NETKEEP_VERSION="$NETKEEP_VERSION" -t netkeep:scan .
             image: netkeep:scan
           - name: netkeep-oxidized
             build: docker build -f Dockerfile.oxidized -t netkeep-oxidized:scan .
@@ -104,11 +125,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+      - name: Set the candidate version
+        if: matrix.name == 'netkeep'
+        run: |
+          version="$(jq -er '.version' .github/release-policy.json)"
+          sh scripts/release-policy.sh "$version" >/dev/null
+          echo "NETKEEP_VERSION=v$version" >> "$GITHUB_ENV"
       - name: Build ${{ matrix.name }}
         run: ${{ matrix.build }}
+      - name: Verify local HTTPS activation for IPv4 and IPv6
+        if: matrix.name == 'netkeep'
+        run: bash scripts/test-tls-activation.sh netkeep:scan
+      - name: Check the offline signature verifier
+        if: matrix.name == 'netkeep-updater'
+        run: bash scripts/test-offline-signature.sh netkeep-updater:scan
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           image-ref: ${{ matrix.image }}
+          timeout: 25m
           format: table
           output: trivy-${{ matrix.name }}.txt
           severity: HIGH,CRITICAL
@@ -117,6 +151,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
-          name: trivy-${{ matrix.name }}
+          name: trivy-${{ matrix.name }}-${{ matrix.runner }}
           path: trivy-${{ matrix.name }}.txt
           if-no-files-found: warn

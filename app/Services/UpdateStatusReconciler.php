@@ -16,7 +16,16 @@ class UpdateStatusReconciler
     public function reconcile(): int
     {
         $count = 0;
-        foreach (File::glob($this->exchange->root().'/status/*.json') as $path) {
+        $pattern = $this->exchange->root().'/status/*.json';
+        $paths = File::glob($pattern.'.processing');
+        // Claim each snapshot atomically so a newer status is never unlinked.
+        foreach (File::glob($pattern) as $incoming) {
+            $claimed = $incoming.'.processing';
+            if (! file_exists($claimed) && ! is_link($claimed) && File::move($incoming, $claimed)) {
+                $paths[] = $claimed;
+            }
+        }
+        foreach ($paths as $path) {
             if (is_link($path) || ! is_file($path) || filesize($path) === false || filesize($path) > 65536) {
                 File::delete($path);
 
@@ -30,7 +39,7 @@ class UpdateStatusReconciler
             }
             $status = UpdateOperationStatus::tryFrom((string) ($payload['status'] ?? ''));
             $operation = UpdateOperation::query()->where('uuid', $payload['operation_uuid'])->first();
-            if (! $status || ! $operation || basename($path) !== $operation->uuid.'.json') {
+            if (! $status || ! $operation || basename($path) !== $operation->uuid.'.json.processing') {
                 File::delete($path);
 
                 continue;
@@ -44,6 +53,11 @@ class UpdateStatusReconciler
                 && preg_match('/^[a-z0-9_]{1,64}$/', $payload['error_code']) === 1
                     ? $payload['error_code']
                     : null;
+            if ($status === UpdateOperationStatus::Succeeded
+                && ReleaseVersion::normalize((string) config('netkeep.version')) !== $operation->to_version) {
+                $status = UpdateOperationStatus::RecoveryRequired;
+                $errorCode = 'update_target_mismatch';
+            }
             $operation->update([
                 'status' => $status,
                 'safe_error_code' => $errorCode,

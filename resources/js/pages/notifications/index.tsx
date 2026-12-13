@@ -19,15 +19,42 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/i18n';
 
-type ChannelType = 'webhook' | 'telegram' | 'smtp';
+type ChannelType =
+    'webhook' | 'telegram' | 'smtp' | 'resend' | 'sendgrid' | 'mandrill';
 type NotificationEvent =
-    'change' | 'failure' | 'recovery' | 'overdue' | 'backup' | 'update';
+    | 'change'
+    | 'failure'
+    | 'recovery'
+    | 'overdue'
+    | 'change_outside_window'
+    | 'ssh_host_key_changed'
+    | 'backup'
+    | 'update';
 type NotificationChannel = {
     id: number;
     type: ChannelType;
     name: string;
     enabled: boolean;
     events: NotificationEvent[];
+    delivery: {
+        status:
+            | 'queued'
+            | 'sending'
+            | 'accepted'
+            | 'failed'
+            | 'retrying'
+            | 'cancelled';
+        reason:
+            | 'mail_authentication'
+            | 'mail_rate_limited'
+            | 'mail_unavailable'
+            | 'mail_rejected'
+            | 'delivery_failed'
+            | null;
+        attempts: number;
+        updated_at: string;
+        event: NotificationEvent;
+    } | null;
     last_tested_at: string | null;
     last_test_succeeded: boolean | null;
 };
@@ -37,6 +64,8 @@ const notificationEvents: NotificationEvent[] = [
     'failure',
     'recovery',
     'overdue',
+    'change_outside_window',
+    'ssh_host_key_changed',
     'backup',
     'update',
 ];
@@ -59,6 +88,9 @@ export default function NotificationsIndex({
         webhook: t('notifications.channel_type.webhook'),
         telegram: t('notifications.channel_type.telegram'),
         smtp: t('notifications.channel_type.smtp'),
+        resend: 'Resend',
+        sendgrid: 'Twilio SendGrid',
+        mandrill: 'Mailchimp Transactional',
     };
 
     return (
@@ -97,7 +129,7 @@ export default function NotificationsIndex({
                     title={t('notifications.channels')}
                     description={t('notifications.channels_description')}
                 >
-                    <div className="grid gap-4 lg:grid-cols-3">
+                    <div className="grid min-w-0 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
                         {channels.map((channel) => (
                             <Card key={channel.id} className="gap-4 py-5">
                                 <CardHeader className="space-y-3">
@@ -186,6 +218,121 @@ export default function NotificationsIndex({
                                         </div>
                                     </div>
 
+                                    {channel.delivery && (
+                                        <div className="space-y-1 text-sm">
+                                            <p className="font-medium">
+                                                {t('notifications.latest')} ·{' '}
+                                                {t(
+                                                    `notifications.event.${channel.delivery.event}`,
+                                                )}
+                                            </p>
+                                            <p className="text-muted-foreground">
+                                                {t(
+                                                    `notifications.status.${channel.delivery.status}`,
+                                                )}{' '}
+                                                ·{' '}
+                                                {t('notifications.attempts', {
+                                                    count: channel.delivery
+                                                        .attempts,
+                                                })}{' '}
+                                                ·{' '}
+                                                {formatDateTime(
+                                                    channel.delivery.updated_at,
+                                                )}
+                                            </p>
+                                            {channel.delivery.reason && (
+                                                <p className="text-destructive">
+                                                    {t(
+                                                        `notifications.reason.${channel.delivery.reason}`,
+                                                    )}
+                                                </p>
+                                            )}
+                                        </div>
+                                    )}
+                                    <details className="border-t pt-2 text-sm">
+                                        <summary className="cursor-pointer font-medium">
+                                            {t('notifications.edit')}
+                                        </summary>
+                                        <Form
+                                            action={`/notifications/channels/${channel.id}`}
+                                            method="patch"
+                                            className="mt-3 space-y-3"
+                                            resetOnSuccess
+                                            options={{ preserveScroll: true }}
+                                            key={channel.events.join(',')}
+                                        >
+                                            {({ processing, errors }) => (
+                                                <>
+                                                    <fieldset className="grid gap-2 sm:grid-cols-2">
+                                                        {notificationEvents.map(
+                                                            (event) => (
+                                                                <label
+                                                                    className="flex items-center gap-2"
+                                                                    key={event}
+                                                                >
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        name="events[]"
+                                                                        value={
+                                                                            event
+                                                                        }
+                                                                        defaultChecked={channel.events.includes(
+                                                                            event,
+                                                                        )}
+                                                                    />
+                                                                    {t(
+                                                                        `notifications.event.${event}`,
+                                                                    )}
+                                                                </label>
+                                                            ),
+                                                        )}
+                                                    </fieldset>
+                                                    {errors.events && (
+                                                        <p
+                                                            role="alert"
+                                                            className="text-destructive"
+                                                        >
+                                                            {errors.events}
+                                                        </p>
+                                                    )}
+                                                    <FormField
+                                                        type="password"
+                                                        autoComplete="new-password"
+                                                        name="replacement"
+                                                        label={t(
+                                                            channel.type ===
+                                                                'webhook'
+                                                                ? 'notifications.secret'
+                                                                : channel.type ===
+                                                                    'telegram'
+                                                                  ? 'notifications.token'
+                                                                  : channel.type ===
+                                                                      'smtp'
+                                                                    ? 'notifications.password'
+                                                                    : 'notifications.key',
+                                                        )}
+                                                        error={
+                                                            errors.replacement
+                                                        }
+                                                    />
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {t(
+                                                            'notifications.replace',
+                                                        )}
+                                                    </p>
+                                                    <Button
+                                                        size="sm"
+                                                        variant="outline"
+                                                        disabled={processing}
+                                                    >
+                                                        {t(
+                                                            'notifications.save',
+                                                        )}
+                                                    </Button>
+                                                </>
+                                            )}
+                                        </Form>
+                                    </details>
                                     <div className="flex flex-wrap gap-2">
                                         <Form
                                             action={`/notifications/channels/${channel.id}/test`}
@@ -303,6 +450,18 @@ export default function NotificationsIndex({
                                                         'smtp',
                                                         channelTypeLabels.smtp,
                                                     ],
+                                                    [
+                                                        'resend',
+                                                        channelTypeLabels.resend,
+                                                    ],
+                                                    [
+                                                        'sendgrid',
+                                                        channelTypeLabels.sendgrid,
+                                                    ],
+                                                    [
+                                                        'mandrill',
+                                                        channelTypeLabels.mandrill,
+                                                    ],
                                                 ]}
                                                 error={errors.type}
                                             />
@@ -389,6 +548,58 @@ export default function NotificationsIndex({
                                                 </div>
                                             )}
 
+                                            {[
+                                                'resend',
+                                                'sendgrid',
+                                                'mandrill',
+                                            ].includes(channelType) && (
+                                                <div
+                                                    className="space-y-3"
+                                                    key={channelType}
+                                                >
+                                                    <FormField
+                                                        type="password"
+                                                        autoComplete="new-password"
+                                                        label={t(
+                                                            'notifications.key',
+                                                        )}
+                                                        name="config[api_key]"
+                                                        required
+                                                        maxLength={4096}
+                                                        error={
+                                                            errors[
+                                                                'config.api_key'
+                                                            ]
+                                                        }
+                                                    />
+                                                    <FormField
+                                                        type="email"
+                                                        label={t(
+                                                            'notifications.from',
+                                                        )}
+                                                        name="config[from]"
+                                                        required
+                                                        maxLength={255}
+                                                        error={
+                                                            errors[
+                                                                'config.from'
+                                                            ]
+                                                        }
+                                                    />
+                                                    <FormField
+                                                        type="email"
+                                                        label={t(
+                                                            'notifications.to',
+                                                        )}
+                                                        name="config[to]"
+                                                        required
+                                                        maxLength={255}
+                                                        error={
+                                                            errors['config.to']
+                                                        }
+                                                    />
+                                                </div>
+                                            )}
                                             {channelType === 'smtp' && (
                                                 <div className="space-y-4 rounded-xl border bg-muted/25 p-4">
                                                     <p className="text-sm font-medium">
@@ -560,7 +771,7 @@ export default function NotificationsIndex({
                                                         'notifications.events_hint',
                                                     )}
                                                 </p>
-                                                <div className="grid gap-3 sm:grid-cols-2">
+                                                <div className="grid grid-cols-1 gap-3">
                                                     {notificationEvents.map(
                                                         (event) => (
                                                             <label

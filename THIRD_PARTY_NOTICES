@@ -2,25 +2,38 @@ THIRD-PARTY NOTICES
 
 Oxidized
 --------
-NetKeep builds a separate service from oxidized/oxidized:0.37.0, with
-upstream model and HTTP compatibility backports pinned in
-docker/oxidized/upstream.json. The copied files retain Apache-2.0 licensing. Oxidized is developed at https://github.com/ytti/oxidized
+NetKeep builds a separate service from oxidized/oxidized:0.38.1, with
+checksums for the installed model files in docker/oxidized/upstream.json.
+The upstream regression tests retain Apache-2.0 licensing. Oxidized is developed at https://github.com/ytti/oxidized
 and is licensed under the Apache License, Version 2.0.
 
 NetKeep does not claim ownership of Oxidized. The upstream source and exact
-license for version 0.37.0 are available at:
-https://github.com/ytti/oxidized/tree/0.37.0
-https://github.com/ytti/oxidized/blob/0.37.0/LICENSE
+license for version 0.38.1 are available at:
+https://github.com/ytti/oxidized/tree/0.38.1
+https://github.com/ytti/oxidized/blob/0.38.1/LICENSE
 
 Rubyzip
 -------
-The Oxidized service includes rubyzip 3.7.0 for FTD exports, licensed under
+The Oxidized service includes rubyzip 3.7.1 for FTD exports, licensed under
 BSD-2-Clause. Its license is included in the installed gem:
-https://github.com/rubyzip/rubyzip/blob/v3.7.0/LICENSE
+https://github.com/rubyzip/rubyzip/blob/v3.7.1/LICENSE
+
+Updater dependencies
+--------------------
+The updater uses Docker CLI 29.10.2, a build of Docker Compose v5.8.1 with
+patched Go networking dependencies, and Chainguard's Cosign 3.1.6-r3.
+The Sigstore root-signing project publishes the public verification material
+shipped as docker/updater/trusted_root.json. These projects are licensed
+under the Apache License, Version 2.0.
+https://github.com/docker/cli/tree/v29.10.2
+https://github.com/docker/compose/tree/v5.8.1
+https://github.com/sigstore/cosign/tree/v3.1.6
+https://github.com/sigstore/root-signing
+https://images.chainguard.dev/directory/image/cosign
 
 PostgreSQL client
 -----------------
-The NetKeep application image includes the PostgreSQL 18.4 client utilities.
+The NetKeep application image includes the PostgreSQL 18.7 client utilities.
 
 Copyright (c) 1996-2026, PostgreSQL Global Development Group
 Copyright (c) 1994, The Regents of the University of California

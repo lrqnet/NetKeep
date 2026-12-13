@@ -5,6 +5,7 @@ use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CollectionRunController;
 use App\Http\Controllers\CollectionTraceController;
 use App\Http\Controllers\ConfigurationController;
+use App\Http\Controllers\ConfigurationReviewController;
 use App\Http\Controllers\CredentialProfileController;
 use App\Http\Controllers\CustomModelController;
 use App\Http\Controllers\DangerousFeatureController;
@@ -12,6 +13,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataProtectionController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\DeviceDiagnosticController;
+use App\Http\Controllers\GoogleDriveAuthorizationController;
 use App\Http\Controllers\IntegrationController;
 use App\Http\Controllers\Internal\CaddyDomainController;
 use App\Http\Controllers\Internal\OxidizedEventController;
@@ -20,6 +22,7 @@ use App\Http\Controllers\Internal\OxidizedTraceController;
 use App\Http\Controllers\Internal\SandboxNodesController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationChannelController;
+use App\Http\Controllers\PanosLabProbeController;
 use App\Http\Controllers\RestoreRequestController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\SystemSettingsController;
@@ -91,6 +94,12 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/devices/{device}/diagnostics', DeviceDiagnosticController::class)
             ->middleware(['role:owner,administrator', 'password.recent:5', 'throttle:device-diagnostics'])
             ->name('devices.diagnostics');
+        Route::get('/devices/{device}/panos-lab-confirm', [PanosLabProbeController::class, 'confirm'])
+            ->middleware(['role:owner,administrator', 'password.recent:5'])
+            ->name('devices.panos-lab-confirm');
+        Route::post('/devices/{device}/panos-lab-probe', PanosLabProbeController::class)
+            ->middleware(['role:owner,administrator', 'password.recent:5', 'throttle:3,1'])
+            ->name('devices.panos-lab-probe');
         Route::post('/devices/{device}/approve', [DeviceController::class, 'approve'])
             ->middleware(['role:owner,administrator', 'password.confirm', 'throttle:10,1'])
             ->name('devices.approve');
@@ -102,11 +111,22 @@ Route::middleware('auth')->group(function (): void {
             ->middlewareFor(['store', 'update', 'destroy'], 'role:owner,administrator,operator');
 
         Route::get('/devices/{device}/configuration', [ConfigurationController::class, 'show'])
+            ->withTrashed()
             ->name('configurations.show');
         Route::get('/devices/{device}/configuration/download', [ConfigurationController::class, 'download'])
+            ->withTrashed()
             ->name('configurations.download');
         Route::get('/devices/{device}/configuration/diff', [ConfigurationController::class, 'diff'])
+            ->withTrashed()
             ->name('configurations.diff');
+        Route::middleware(['role:owner,administrator', 'throttle:30,1'])->group(function () {
+            Route::post('/devices/{device}/configuration/windows', [ConfigurationReviewController::class, 'schedule'])
+                ->name('configurations.windows.store');
+            Route::delete('/devices/{device}/configuration/windows/{window}', [ConfigurationReviewController::class, 'cancel'])
+                ->whereNumber('window')->name('configurations.windows.destroy');
+            Route::post('/devices/{device}/configuration/acknowledge', [ConfigurationReviewController::class, 'acknowledge'])
+                ->name('configurations.acknowledge');
+        });
 
         Route::get('/devices/{device}/collection-runs', [CollectionRunController::class, 'index'])
             ->name('devices.collection-runs.index');
@@ -154,9 +174,18 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/integrations/inventory', [IntegrationController::class, 'storeInventory'])
             ->middleware('role:owner,administrator')
             ->name('integrations.inventory.store');
+        Route::put('/integrations/inventory/{source}', [IntegrationController::class, 'updateInventory'])
+            ->middleware('role:owner,administrator')
+            ->name('integrations.inventory.update');
+        Route::post('/integrations/conflicts/{device}/resolve', [IntegrationController::class, 'resolveInventoryConflict'])
+            ->middleware('role:owner,administrator')
+            ->name('integrations.conflicts.resolve');
         Route::post('/integrations/inventory/{source}/sync', [IntegrationController::class, 'syncInventory'])
             ->middleware(['role:owner,administrator', 'throttle:10,1'])
             ->name('integrations.inventory.sync');
+        Route::get('/integrations/inventory/{source}/links', [IntegrationController::class, 'inventoryLinks'])
+            ->middleware('role:owner,administrator')
+            ->name('integrations.inventory.links');
         Route::get('/notifications', [NotificationChannelController::class, 'index'])
             ->middleware('role:owner,administrator')
             ->name('notifications.index');
@@ -173,6 +202,12 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/data-protection', [DataProtectionController::class, 'index'])
             ->middleware('role:owner,administrator')
             ->name('data-protection.index');
+        Route::post('/data-protection/google-drive/authorize', [GoogleDriveAuthorizationController::class, 'start'])
+            ->middleware(['role:owner,administrator', 'password.confirm', 'throttle:6,10'])
+            ->name('data-protection.google.start');
+        Route::get('/data-protection/google-drive/callback', [GoogleDriveAuthorizationController::class, 'callback'])
+            ->middleware(['role:owner,administrator', 'throttle:6,10'])
+            ->name('data-protection.google.callback');
         Route::post('/data-protection/destinations', [DataProtectionController::class, 'store'])
             ->middleware(['role:owner,administrator', 'password.confirm'])
             ->name('data-protection.destinations.store');
@@ -190,6 +225,9 @@ Route::middleware('auth')->group(function (): void {
             ->only(['index', 'store', 'update'])
             ->middleware('role:owner,administrator')
             ->middlewareFor('update', 'password.confirm');
+        Route::post('/users/{user}/resend-invitation', [UserController::class, 'resendInvitation'])
+            ->middleware(['role:owner,administrator', 'password.confirm', 'throttle:3,10'])
+            ->name('users.resend-invitation');
         Route::post('/users/{user}/transfer-ownership', [UserController::class, 'transferOwnership'])
             ->middleware(['role:owner', 'password.confirm'])
             ->name('users.transfer-ownership');

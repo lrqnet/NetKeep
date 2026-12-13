@@ -1,6 +1,11 @@
 import { defineMessages } from './define-messages';
 
 export const authMessages = defineMessages({
+    'auth.mail_unavailable': {
+        en: 'Email delivery is not configured. Contact the system administrator.',
+        pt_BR: 'O envio de e-mail não está configurado. Entre em contato com o administrador do sistema.',
+        es: 'El envío de correo no está configurado. Contacta con el administrador del sistema.',
+    },
     'auth.name': {
         en: 'Name',
         pt_BR: 'Nome',

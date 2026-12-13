@@ -14,8 +14,7 @@ class EnsureTrustedHost
         $host = strtolower($request->getHost());
         $canonical = app(CanonicalUrlService::class)->url();
         $canonicalHost = $canonical ? strtolower((string) parse_url($canonical, PHP_URL_HOST)) : null;
-        $isIp = filter_var($host, FILTER_VALIDATE_IP) !== false;
-        $bootstrap = in_array($host, ['localhost', 'app', '127.0.0.1', '::1'], true) || $isIp;
+        $bootstrap = in_array($host, ['localhost', 'app'], true) || CanonicalUrlService::isIpHost($host);
 
         abort_unless($host === $canonicalHost || $bootstrap, 400);
 

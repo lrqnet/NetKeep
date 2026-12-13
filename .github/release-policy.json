@@ -1,0 +1,13 @@
+{
+    "version": "1.1.0",
+    "minimum_source_version": "1.0.13",
+    "manual_source_majors": [
+        1
+    ],
+    "automatic_eligible": false,
+    "rollback_safe": false,
+    "requires_host_steps": true,
+    "estimated_downtime_seconds": 900,
+    "validation_report_sha256": "75262c03d4eac1599f07d06ddefd15c53bfb61435679f1145caebf67430a8ef7",
+    "validated_source_version": "1.0.13"
+}

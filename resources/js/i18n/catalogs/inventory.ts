@@ -1,6 +1,11 @@
 import { defineMessages } from './define-messages';
 
 export const inventoryMessages = defineMessages({
+    'catalog.search': {
+        en: 'Search catalogs',
+        pt_BR: 'Buscar nos catálogos',
+        es: 'Buscar en catálogos',
+    },
     'devices.title': {
         en: 'Devices',
         pt_BR: 'Equipamentos',

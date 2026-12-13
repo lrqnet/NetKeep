@@ -12,7 +12,10 @@ return [
         'viewer' => 'Lector',
     ],
     'users' => [
-        'invite_sent' => 'Invitación enviada por correo.',
+        'reset_requested' => 'Si la cuenta está activa y el correo está disponible, recibirás un enlace de recuperación.',
+        'invite_sent' => 'El servicio de correo aceptó la invitación. La entrega aún no está confirmada.',
+        'resend_failed' => 'No se pudo reenviar la invitación. Revisa el servicio de correo o espera antes de volver a intentarlo.',
+        'mail_unavailable' => 'El envío de correo no está configurado. Configura el servicio de correo de la aplicación antes de invitar usuarios.',
         'invite_manual' => 'El usuario fue creado, pero no se pudo enviar el correo. Configura SMTP y reenvía la recuperación de contraseña.',
         'updated' => 'Usuario actualizado.',
         'ownership_transferred' => 'Propiedad transferida.',
@@ -35,6 +38,7 @@ return [
         'in_use' => 'El perfil todavía está asignado a equipos.',
     ],
     'devices' => [
+        'api_model_blocked' => 'El controlador FTD puede borrar una exportación existente en el equipo y crear un archivo sin cifrar. Permanece bloqueado. El controlador nativo de la API PAN-OS puede incluir credenciales en URL y también está bloqueado.',
         'created' => 'Equipo agregado.',
         'updated' => 'Equipo actualizado.',
         'deleted' => 'Equipo desactivado. Su historial fue conservado.',
@@ -87,10 +91,16 @@ return [
     'integrations' => [
         'url_credentials' => 'La URL no puede contener credenciales.',
         'inventory_created' => 'Fuente de inventario creada.',
-        'sync_completed' => 'Sincronización completada: :created nuevos, :updated actualizados.',
+        'inventory_updated' => 'Fuente de inventario actualizada.',
+        'conflict_resolved' => 'Conflicto de inventario vinculado al equipo seleccionado.',
+        'conflict_unresolved' => 'No se pudo resolver el conflicto. Comprueba la IP y la fuente y espera a que terminen las recolecciones activas o pendientes.',
+        'sync_completed' => 'Sincronización completada: :created nuevos, :updated existentes procesados, :linked vinculados, :conflicts conflictos, :filtered filtrados, :disabled desactivados.',
+        'sync_restoring' => 'Hay una restauración en curso. Vuelve a sincronizar el inventario cuando termine.',
+        'sync_deferred' => 'Hay otra sincronización de inventario en curso. Vuelve a intentarlo cuando termine.',
         'sync_failed' => 'Falló la sincronización del inventario. Revisa la configuración de la fuente e inténtalo de nuevo.',
     ],
     'notifications' => [
+        'channel_updated' => 'Canal actualizado.',
         'channel_created' => 'Canal de notificación creado.',
         'channel_enabled' => 'Canal de notificación activado.',
         'channel_paused' => 'Canal de notificación pausado.',
@@ -102,6 +112,8 @@ return [
         'smtp_port_confirmation_invalid' => 'La confirmación del puerto SMTP personalizado no coincide.',
     ],
     'data_protection' => [
+        'retention_updated' => 'Retención actualizada.',
+        'google_authorization_failed' => 'La autorización de Google Drive falló. Inténtalo de nuevo.',
         'destination_created' => 'Destino de protección de datos creado.',
         'destination_enabled' => 'Destino de protección de datos activado.',
         'destination_paused' => 'Destino de protección de datos pausado.',
@@ -151,6 +163,9 @@ return [
         'deleted' => 'Elemento eliminado. Los equipos y el historial fueron conservados.',
     ],
     'config' => [
+        'window_conflict' => 'Indica una ventana válida que no coincida con otra.',
+        'invalid_change' => 'Compara dos versiones consecutivas de este equipo, de la más antigua a la más reciente.',
+        'ticket_required' => 'Introduce el número de solicitud o usa una ventana de mantenimiento.',
         'history_unavailable' => 'El historial de configuraciones no está disponible temporalmente. Inténtalo de nuevo después de verificar los servicios de la aplicación y Oxidized.',
     ],
     'system' => [
@@ -169,6 +184,8 @@ return [
         'request_ready' => 'La solicitud cifrada de restauración está lista para validación local.',
     ],
     'alerts' => [
+        'change_outside_window' => 'La configuración de :device cambió fuera de una ventana de mantenimiento.',
+        'ssh_host_key_changed' => 'La clave SSH de :device cambió. La recolección espera una nueva aprobación.',
         'overdue' => 'La recolección del equipo :device está atrasada.',
         'backup_completed' => 'Respaldo cifrado completado para :destination.',
         'backup_failed' => 'Falló el respaldo cifrado.',

@@ -1,19 +1,28 @@
 # syntax=docker/dockerfile:1.7@sha256:a57df69d0ea827fb7266491f2813635de6f17269be881f696fbfdf2d83dda33e
 
-FROM golang:1.27.3-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb AS build
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS build
+ARG TARGETARCH
+ENV GOMAXPROCS=2 GOMEMLIMIT=256MiB GOTOOLCHAIN=local CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH}
 WORKDIR /src
+COPY docker/updater/build-compose.sh docker/updater/compose.sum ./
+RUN --mount=type=cache,id=netkeep-compose-modules,target=/go/pkg/mod,sharing=locked \
+    --mount=type=cache,id=netkeep-compiler,target=/root/.cache/go-build,sharing=locked \
+    sh ./build-compose.sh /docker-compose
 COPY updater/go.mod ./
-COPY updater/main.go ./
-RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /netkeep-updater .
+COPY updater/*.go ./
+RUN --mount=type=cache,id=netkeep-compiler,target=/root/.cache/go-build,sharing=locked \
+    go build -trimpath -ldflags='-s -w' -o /netkeep-updater .
 
-FROM golang:1.27.3-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb AS cosign
-RUN CGO_ENABLED=0 GOBIN=/out go install github.com/sigstore/cosign/v3/cmd/cosign@v3.1.4
+FROM cgr.dev/chainguard/cosign@sha256:cf9b5fc23251cd174fabeb88f3b5e7281248e79f614b43b98dc8101e24eb5303 AS cosign
 
-FROM docker:29.9.3-cli@sha256:4d742ab934c2149b628bf26369ac3ec51cb91e2e28fe6722a0e86a6d6efc4bd5
+FROM docker:29.10.2-cli@sha256:7033d6e9290fd5ef08d3844decb87257ec87670a62865d5be57f8fa10bbb3a08
 RUN apk upgrade --no-cache \
     && rm -f /usr/local/libexec/docker/cli-plugins/docker-buildx
 COPY --from=build /netkeep-updater /usr/local/bin/netkeep-updater
-COPY --from=cosign /out/cosign /usr/local/bin/cosign
+COPY --from=cosign /usr/bin/cosign /usr/local/bin/cosign
+COPY --from=build /docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
+COPY docker/updater/trusted_root.json /usr/local/share/netkeep/trusted_root.json
+RUN echo '6494e21ea73fa7ee769f85f57d5a3e6a08725eae1e38c755fc3517c9e6bc0b66  /usr/local/share/netkeep/trusted_root.json' | sha256sum -c -
 LABEL org.opencontainers.image.title="NetKeep Updater" \
     org.opencontainers.image.authors="Lucas Quaresma <keep@lrq.lat>" \
     org.opencontainers.image.source="https://github.com/lrqnet/NetKeep" \

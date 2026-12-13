@@ -12,10 +12,11 @@ class ConfigureRequestSecurity
 {
     public function handle(Request $request, Closure $next): Response
     {
-        app(CanonicalUrlService::class)->configure();
-        $canonical = app(CanonicalUrlService::class)->url();
+        $canonicalUrls = app(CanonicalUrlService::class);
+        $canonicalUrls->configure();
+        $canonical = $canonicalUrls->url();
         $canonicalHost = $canonical ? (string) parse_url($canonical, PHP_URL_HOST) : null;
-        $isIpHost = filter_var($request->getHost(), FILTER_VALIDATE_IP) !== false;
+        $isIpHost = CanonicalUrlService::isIpHost($request->getHost());
         $unsafeRecovery = (bool) $request->attributes->get('netkeep_unsafe_http_ip', false);
 
         if (Schema::hasTable('organizations')) {

@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Notifications\AccountEmailChanged;
 use App\Services\AuditLogger;
 use App\Services\DangerousFeatureService;
+use App\Services\MailDelivery;
 use App\Services\SessionRevoker;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,25 +17,34 @@ use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class UserController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request, MailDelivery $mail): Response
     {
+        $search = mb_substr(trim((string) $request->query('search', '')), 0, 120);
+
         return Inertia::render('users/index', [
-            'users' => User::query()->orderBy('name')->get([
+            'users' => User::query()->when($search !== '', fn ($query) => $query->where(function ($query) use ($search): void {
+                $term = '%'.mb_strtolower($search).'%';
+                $query->whereRaw('LOWER(name) LIKE ?', [$term])->orWhereRaw('LOWER(email) LIKE ?', [$term]);
+            }))->orderBy('name')->paginate(25, [
                 'id', 'name', 'email', 'role', 'locale', 'is_active', 'last_login_at', 'created_at',
-            ]),
+            ])->withQueryString(),
+            'filters' => ['search' => $search],
             'roles' => collect(UserRole::cases())->map(fn (UserRole $role): array => [
                 'value' => $role->value,
                 'label' => __("netkeep.roles.{$role->value}"),
             ]),
+            'mailAvailable' => $mail->available(),
+            'mailTransport' => $mail->available() ? config('mail.default') : null,
         ]);
     }
 
-    public function store(Request $request, AuditLogger $audit): RedirectResponse
+    public function store(Request $request, AuditLogger $audit, MailDelivery $mail): RedirectResponse
     {
         $request->merge(['email' => Str::lower(trim((string) $request->input('email')))]);
         $data = $request->validate([
@@ -43,11 +53,18 @@ class UserController extends Controller
             'role' => ['required', Rule::enum(UserRole::class), 'not_in:owner'],
             'locale' => ['required', Rule::in(SupportedLocale::values())],
         ]);
+        if (! $mail->available()) {
+            throw ValidationException::withMessages(['email' => __('netkeep.users.mail_unavailable')]);
+        }
         $user = User::query()->create($data + [
             'password' => Str::password(40),
             'email_verified_at' => now(),
         ]);
-        $status = Password::sendResetLink(['email' => $user->email]);
+        try {
+            $status = Password::sendResetLink(['email' => $user->email]);
+        } catch (\Throwable) {
+            $status = 'delivery_failed';
+        }
         $audit->record('user.invited', $user, ['role' => $user->role->value, 'mail_status' => $status]);
 
         return back()->with(
@@ -56,6 +73,25 @@ class UserController extends Controller
                 ? __('netkeep.users.invite_sent')
                 : __('netkeep.users.invite_manual'),
         );
+    }
+
+    public function resendInvitation(Request $request, User $user, AuditLogger $audit, MailDelivery $mail): RedirectResponse
+    {
+        abort_if($user->role === UserRole::Owner || $request->user()->is($user), 403);
+        abort_unless($user->is_active && $user->last_login_at === null, 422);
+        if (! $mail->available()) {
+            return back()->with('warning', __('netkeep.users.mail_unavailable'));
+        }
+        try {
+            $status = Password::sendResetLink(['email' => $user->email]);
+        } catch (\Throwable) {
+            $status = 'delivery_failed';
+        }
+        $audit->record('user.invitation_retried', $user, ['mail_status' => $status]);
+
+        return $status === Password::RESET_LINK_SENT
+            ? back()->with('success', __('netkeep.users.invite_sent'))
+            : back()->with('warning', __('netkeep.users.resend_failed'));
     }
 
     public function update(

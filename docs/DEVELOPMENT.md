@@ -43,7 +43,7 @@ docker compose up -d --wait
 Para acompanhar a aplicação:
 
 ```bash
-docker compose logs --follow app worker scheduler oxidized
+docker compose logs --follow app worker backup-worker notification-worker scheduler oxidized
 ```
 
 Para reiniciar e confirmar persistência:
@@ -83,11 +83,11 @@ O reporter e o controller do sandbox possuem suítes Go independentes:
 
 ```bash
 docker run --rm -v "$PWD:/src" -w /src/oxidized-reporter \
-  golang:1.27.3-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb \
+  golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 \
   sh -c 'test -z "$(gofmt -l .)" && go test ./...'
 
 docker run --rm -v "$PWD:/src" -w /src/sandbox-controller \
-  golang:1.27.3-alpine@sha256:d200d2dd76b03a99b52651fd1325aff7dcd35422c35c01bac56571b0507f3deb \
+  golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 \
   sh -c 'test -z "$(gofmt -l .)" && go test ./...'
 ```
 
@@ -121,7 +121,11 @@ npx playwright install chromium
 ./scripts/e2e-test.sh chromium
 ```
 
-O teste parte de volumes vazios e percorre:
+O teste exige um projeto vazio. Se encontrar contêineres, volumes ou redes
+existentes, preserva os dados e encerra. Use um nome livre em
+`NETKEEP_E2E_PROJECT` ou remova somente o laboratório descartável da rodada
+anterior com o comando abaixo. O script ignora o `.env` da instalação e
+desativa os perfis de implantação. A jornada percorre as etapas a seguir.
 
 1. seleção de idioma, criação do proprietário e setup;
 2. confirmação de senha, credencial e equipamento;
@@ -151,6 +155,21 @@ npx playwright install chromium firefox webkit
 ./scripts/e2e-test.sh all
 ```
 
+A jornada noturna também recupera uma cópia sintética da integração S3
+em contêineres descartáveis sem saída de rede e importa o resumo no painel
+de teste. Para incluir essa etapa localmente, use o Docker local com socket
+em `/var/run/docker.sock` e a imagem de produção sem o `.env` dos testes.
+Use a versão candidata da política de release para validar a compatibilidade
+com o backup de teste.
+
+```bash
+ids="$(mktemp -d)"
+version="$(jq -er '.version | select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))' .github/release-policy.json)"
+docker build --target production --build-arg NETKEEP_VERSION="v$version" \
+  --iidfile "$ids/drill" .
+NETKEEP_E2E_DRILL_IMAGE_ID="$(cat "$ids/drill")" ./scripts/e2e-test.sh all
+```
+
 Relatórios, traces, vídeos e screenshots ficam em `playwright-report` e
 `test-results`. Para remover somente esse ambiente:
 
@@ -177,6 +196,14 @@ Use um bucket exclusivo para testes e credenciais limitadas a listar, gravar,
 ler e excluir objetos nesse bucket. O teste usa um prefixo `netkeep-e2e`,
 confere o conteúdo e remove o objeto em `finally`. Na ausência dos secrets ele
 é ignorado, sem enfraquecer a jornada obrigatória com S3Mock.
+
+Para ensaiar também a recuperação de um arquivo completo vindo do R2, habilite
+`NETKEEP_R2_ARCHIVE_TESTS=true` junto com o teste R2 e a suíte E2E em uma instalação
+descartável autorizada. O teste gera uma senha aleatória por execução, envia
+apenas o arquivo cifrado, confere o tamanho e o SHA-256 do download e o usa
+nas etapas de validação e restauração do laboratório. A senha fica no volume
+privado do ensaio. As credenciais do R2 não devem ser usadas em produção.
+O teste adicional permanece desativado na execução noturna padrão.
 
 ## Frontend
 

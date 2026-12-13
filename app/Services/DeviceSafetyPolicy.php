@@ -13,8 +13,16 @@ class DeviceSafetyPolicy
 
     public function __construct(private DangerousFeatureService $dangerous) {}
 
+    public static function blockedApiModel(string $model): bool
+    {
+        return in_array(strtolower(str_replace(['-', '_'], '', trim($model))), ['panosapi', 'ftd'], true);
+    }
+
     public function allows(Device $device): bool
     {
+        if (! in_array($device->transport, ['ssh', 'telnet'], true) || self::blockedApiModel($device->oxidized_model)) {
+            return false;
+        }
         if (
             $device->transport === 'telnet'
             && ! $this->dangerous->enabled(DangerousFeature::Telnet)
@@ -27,7 +35,8 @@ class DeviceSafetyPolicy
             : $this->customModels()[$device->oxidized_model] ?? null;
 
         if ($customModel) {
-            return $customModel->status === 'published'
+            return ! self::blockedApiModel($customModel->slug)
+                && $customModel->status === 'published'
                 && (
                     $customModel->source !== 'raw'
                     || $this->dangerous->enabled(DangerousFeature::RawRuby)

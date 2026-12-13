@@ -6,6 +6,7 @@ use App\Enums\DangerousFeature;
 use App\Enums\DeviceApprovalStatus;
 use App\Models\CustomModel;
 use App\Models\Device;
+use App\Services\CollectionErrorClassifier;
 use App\Services\CustomModelPublisher;
 use App\Services\DangerousFeatureService;
 use App\Services\KnownHostsWriter;
@@ -16,6 +17,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Sleep;
 
 class TestCustomModel implements ShouldQueue
 {
@@ -103,18 +105,18 @@ class TestCustomModel implements ShouldQueue
                     && ($candidate['name'] ?? null) === $device->uuid,
             );
             if (is_array($node)) {
-                $status = strtolower((string) (data_get($node, 'last.status') ?? ''));
-                if (in_array($status, ['error', 'failed', 'no_connection'], true)) {
-                    throw new \RuntimeException('sandbox_collection_failed');
-                }
                 $ended = data_get($node, 'last.end');
-                if (in_array($status, ['success', 'done'], true)
-                    && is_string($ended)
-                    && Carbon::parse($ended)->greaterThanOrEqualTo($startedAt)) {
-                    return;
+                if (is_string($ended) && $ended !== '' && Carbon::parse($ended)->greaterThanOrEqualTo($startedAt)) {
+                    $status = strtolower((string) (data_get($node, 'last.status') ?? ''));
+                    if (CollectionErrorClassifier::forStatus($status) !== null) {
+                        throw new \RuntimeException('sandbox_collection_failed');
+                    }
+                    if (in_array($status, ['success', 'done'], true)) {
+                        return;
+                    }
                 }
             }
-            sleep(5);
+            Sleep::for(5)->seconds();
         }
 
         throw new \RuntimeException('sandbox_collection_timeout');

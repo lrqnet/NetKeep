@@ -10,7 +10,13 @@ import { login } from '@/routes';
 import { email } from '@/routes/password';
 import { useI18n } from '@/i18n';
 
-export default function ForgotPassword({ status }: { status?: string }) {
+export default function ForgotPassword({
+    status,
+    mailAvailable = true,
+}: {
+    status?: string;
+    mailAvailable?: boolean;
+}) {
     const { t } = useI18n();
 
     return (
@@ -24,6 +30,14 @@ export default function ForgotPassword({ status }: { status?: string }) {
             )}
 
             <div className="space-y-6">
+                {!mailAvailable && (
+                    <p
+                        role="alert"
+                        className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm"
+                    >
+                        {t('auth.mail_unavailable')}
+                    </p>
+                )}
                 <Form {...email.form()}>
                     {({ processing, errors }) => (
                         <>
@@ -44,7 +58,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                             <div className="my-6 flex items-center justify-start">
                                 <Button
                                     className="w-full"
-                                    disabled={processing}
+                                    disabled={processing || !mailAvailable}
                                     data-test="email-password-reset-link-button"
                                 >
                                     {processing && (

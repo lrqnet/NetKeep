@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\ReleaseCompatibility;
 use App\Enums\UpdateOperationStatus;
 use App\Enums\UpdateTrigger;
 use App\Jobs\PrepareUpdateOperation;
@@ -53,14 +54,30 @@ class UpdateOperationService
                 $release = UpdateReleaseState::query()
                     ->where('organization_id', $organization->id)
                     ->firstOrFail();
-                $eligible = $trigger === UpdateTrigger::Automatic
-                    ? $release->automatic_eligible
-                    : $release->manual_eligible;
-                if (! $release->available_version || ! $release->compatibility || ! $eligible) {
+                $current = ReleaseVersion::normalize((string) config('netkeep.version'));
+                if ($release->status !== 'available'
+                    || ! $release->available_version
+                    || ! $release->manual_eligible
+                    || $release->requires_host_steps
+                    || ! $release->compatibility
+                    || $release->compatibility === ReleaseCompatibility::Unsupported
+                    || ! $current
+                    || ReleaseVersion::compare($release->available_version, $current) <= 0) {
                     throw ValidationException::withMessages(['update' => __('netkeep.updates.not_installable')]);
                 }
-                $current = ReleaseVersion::normalize((string) config('netkeep.version')) ?? '0.0.0';
-                if (ReleaseVersion::compare($release->available_version, $current) <= 0) {
+                $history = UpdateOperation::query()->where('organization_id', $organization->id);
+                if ((clone $history)->where('status', UpdateOperationStatus::RecoveryRequired)->whereNull('acknowledged_at')->exists()) {
+                    throw ValidationException::withMessages(['update' => __('netkeep.updates.not_installable')]);
+                }
+                if ($trigger === UpdateTrigger::Automatic && (
+                    ! $release->automatic_eligible
+                    || ! $release->rollback_safe
+                    || $release->compatibility !== ReleaseCompatibility::SameMajor
+                    || ReleaseVersion::major($release->available_version) !== ReleaseVersion::major($current)
+                    || $history->where('to_version', $release->available_version)
+                        ->whereIn('status', [UpdateOperationStatus::Failed, UpdateOperationStatus::RecoveryRequired])
+                        ->exists()
+                )) {
                     throw ValidationException::withMessages(['update' => __('netkeep.updates.not_installable')]);
                 }
                 if ($expectedVersion !== null && ! hash_equals($release->available_version, $expectedVersion)) {

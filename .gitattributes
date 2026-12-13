@@ -9,3 +9,6 @@
 CHANGELOG.md export-ignore
 README.md export-ignore
 .github/workflows/browser-tests.yml export-ignore
+
+# Preserve the original device transcript for byte-exact Oxidized regression tests.
+docker/oxidized/tests/spec/model/data/itmgos#SLC9016-16U-16E_9.7.0.0R21#output.txt -whitespace

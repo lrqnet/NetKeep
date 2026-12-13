@@ -27,19 +27,8 @@ func TestVersionComparison(t *testing.T) {
 }
 
 func TestValidateManifestRejectsAutomaticMajorUpdate(t *testing.T) {
-	value := manifest{
-		Schema:               1,
-		Version:              "2.0.0",
-		MinimumSourceVersion: "1.0.0",
-		ManualSourceMajors:   []int{1},
-		AutomaticEligible:    true,
-		ComposeSHA256:        "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		Images: []string{
-			"docker.io/lrqnet/netkeep@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			"docker.io/lrqnet/netkeep-oxidized@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-			"docker.io/lrqnet/netkeep-updater@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-		},
-	}
+	value := validManifest()
+	value.Version = "2.0.0"
 	req := request{Schema: 1, FromVersion: "1.0.1", ToVersion: "2.0.0", Trigger: "automatic"}
 	if validateManifest(value, req) == nil {
 		t.Fatal("automatic major update was accepted")
@@ -47,19 +36,7 @@ func TestValidateManifestRejectsAutomaticMajorUpdate(t *testing.T) {
 }
 
 func TestValidateManifestAcceptsSignedPolicyShape(t *testing.T) {
-	value := manifest{
-		Schema:               1,
-		Version:              "1.0.2",
-		MinimumSourceVersion: "1.0.0",
-		ManualSourceMajors:   []int{1},
-		AutomaticEligible:    true,
-		ComposeSHA256:        "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-		Images: []string{
-			"docker.io/lrqnet/netkeep@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-			"docker.io/lrqnet/netkeep-oxidized@sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-			"docker.io/lrqnet/netkeep-updater@sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-		},
-	}
+	value := validManifest()
 	req := request{Schema: 1, FromVersion: "1.0.1", ToVersion: "1.0.2", Trigger: "manual"}
 	if err := validateManifest(value, req); err != nil {
 		t.Fatal(err)
@@ -77,7 +54,7 @@ func TestValidateManifestRejectsUntrustedImage(t *testing.T) {
 
 func TestValidateManifestRejectsExternalHostSteps(t *testing.T) {
 	value := validManifest()
-	value.RequiresHostSteps = true
+	*value.RequiresHostSteps = true
 	req := request{Schema: 1, FromVersion: "1.0.1", ToVersion: "1.0.2", Trigger: "manual"}
 	if validateManifest(value, req) == nil {
 		t.Fatal("manifest with external host steps was accepted")
@@ -139,13 +116,23 @@ func TestHeartbeatHealthRequiresRecentRegularState(t *testing.T) {
 	directory := t.TempDir()
 	path := filepath.Join(directory, "heartbeat.json")
 	now := time.Date(2026, time.July, 21, 20, 0, 0, 0, time.UTC)
-	if err := os.WriteFile(path, []byte(`{"checked_at":"2026-07-21T19:59:00Z"}`), 0600); err != nil {
+	instance, err := os.Hostname()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := atomicJSON(path, heartbeatState{CheckedAt: "2026-07-21T19:59:00Z", Instance: instance}); err != nil {
 		t.Fatal(err)
 	}
 	if err := heartbeatHealthy(path, now); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(path, []byte(`{"checked_at":"2026-07-21T19:57:59Z"}`), 0600); err != nil {
+	if err := atomicJSON(path, heartbeatState{CheckedAt: "2026-07-21T19:59:00Z", Instance: "previous-updater"}); err != nil {
+		t.Fatal(err)
+	}
+	if heartbeatHealthy(path, now) == nil {
+		t.Fatal("previous container heartbeat was accepted")
+	}
+	if err := atomicJSON(path, heartbeatState{CheckedAt: "2026-07-21T19:57:59Z", Instance: instance}); err != nil {
 		t.Fatal(err)
 	}
 	if heartbeatHealthy(path, now) == nil {
@@ -169,11 +156,14 @@ func validManifest() manifest {
 		MinimumSourceVersion: "1.0.0",
 		ManualSourceMajors:   []int{1},
 		AutomaticEligible:    true,
+		RollbackSafe:         true,
+		RequiresHostSteps:    new(bool),
 		ComposeSHA256:        "sha256:" + strings.Repeat("a", 64),
 		Images: []string{
 			"docker.io/lrqnet/netkeep@sha256:" + strings.Repeat("a", 64),
 			"docker.io/lrqnet/netkeep-oxidized@sha256:" + strings.Repeat("b", 64),
 			"docker.io/lrqnet/netkeep-updater@sha256:" + strings.Repeat("c", 64),
+			"postgres:18.7-bookworm@sha256:" + strings.Repeat("d", 64),
 		},
 	}
 }

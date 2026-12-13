@@ -8,6 +8,7 @@ use App\Models\BackupDestination;
 use App\Services\AuditLogger;
 use App\Services\GitMirrorService;
 use App\Services\OutboundUrlGuard;
+use App\Services\RestoreDrillReport;
 use App\Services\SafeHttpClient;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -21,11 +22,12 @@ class DataProtectionController extends Controller
     {
         $destinations = BackupDestination::query()
             ->where('is_system', false)
-            ->with('latestArchive')
+            ->with(['latestArchive', 'latestSuccessfulArchive'])
             ->orderBy('name')
             ->get()
             ->map(function (BackupDestination $destination): array {
                 $archive = $destination->latestArchive;
+                $success = $destination->latestSuccessfulArchive;
                 $status = $destination->last_run_status->value ?? $archive->status ?? null;
                 $ranAt = $destination->last_run_at ?? $archive->completed_at ?? $archive->started_at ?? null;
 
@@ -34,6 +36,12 @@ class DataProtectionController extends Controller
                     'type' => $destination->type,
                     'name' => $destination->name,
                     'enabled' => $destination->enabled,
+                    'minimum_copies' => $destination->minimum_copies,
+                    'last_success' => $success ? [
+                        'ran_at' => $success->completed_at,
+                        'size' => $success->size,
+                        'checksum' => $success->sha256(),
+                    ] : null,
                     'last_run' => $status === null ? null : [
                         'status' => $status,
                         'ran_at' => $ranAt,
@@ -47,6 +55,8 @@ class DataProtectionController extends Controller
 
         return Inertia::render('data-protection/index', [
             'destinations' => $destinations,
+            'restoreDrill' => app(RestoreDrillReport::class)->latest(),
+            'googleCallbackUrl' => route('data-protection.google.callback'),
             'summary' => [
                 'active' => $destinations->where('enabled', true)->count(),
                 'paused' => $destinations->where('enabled', false)->count(),
@@ -110,10 +120,18 @@ class DataProtectionController extends Controller
     {
         abort_if($destination->is_system, 404);
         $data = $request->validate([
-            'enabled' => ['required', 'boolean'],
+            'enabled' => ['required_without:minimum_copies', 'boolean'],
+            'minimum_copies' => ['required_without:enabled', Rule::prohibitedIf($destination->type === 'git'), 'integer', 'between:0,100'],
         ]);
         $destination->update($data);
-        $audit->record('backup.destination_status_updated', $destination, ['active' => $destination->enabled]);
+        if (array_key_exists('enabled', $data)) {
+            $audit->record('backup.destination_status_updated', $destination, ['active' => $destination->enabled]);
+        }
+        if (array_key_exists('minimum_copies', $data)) {
+            $audit->record('backup.retention_updated', $destination, ['minimum_copies' => $destination->minimum_copies]);
+
+            return back()->with('success', __('netkeep.data_protection.retention_updated'));
+        }
 
         return back()->with(
             'success',
@@ -126,9 +144,8 @@ class DataProtectionController extends Controller
     public function runBackup(BackupDestination $destination, AuditLogger $audit): RedirectResponse
     {
         abort_if($destination->is_system, 404);
-        abort_unless(in_array($destination->type, ['s3', 'local'], true) && $destination->enabled, 422);
-        $destination->markRunStatus(BackupDestinationRunStatus::Queued);
-        RunFullBackup::dispatch($destination->id);
+        abort_unless(in_array($destination->type, ['s3', 'local', 'google_drive'], true) && $destination->enabled, 422);
+        RunFullBackup::enqueue($destination);
         $audit->record('backup.queued', $destination);
 
         return back()->with('success', __('netkeep.data_protection.backup_queued'));

@@ -18,7 +18,7 @@ class NotificationSender
     /**
      * @param  array<string, mixed>  $context
      */
-    public function send(NotificationChannel $channel, string $event, string $message, array $context = []): void
+    public function send(NotificationChannel $channel, string $event, string $message, array $context = [], ?string $deliveryId = null): void
     {
         $config = $channel->config;
         $payload = ['event' => $event, 'message' => $message, 'context' => $context];
@@ -27,6 +27,14 @@ class NotificationSender
             '/',
         );
 
+        if (isset(ProviderMail::ENDPOINTS[$channel->type])) {
+            app(ProviderMail::class)->send(
+                $channel->type, (string) $config['api_key'], (string) $config['from'], (string) $config['to'],
+                "[NetKeep] {$event}", $message, deliveryId: $deliveryId,
+            );
+
+            return;
+        }
         try {
             match ($channel->type) {
                 'webhook' => $this->sendWebhook($config, $payload),

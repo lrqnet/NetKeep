@@ -32,7 +32,7 @@ class AuditLogger
      */
     private function sanitize(array $metadata): array
     {
-        $secretFragments = ['password', 'secret', 'token', 'private_key', 'passphrase', 'enable'];
+        $secretFragments = ['password', 'secret', 'token', 'private_key', 'api_key', 'replacement', 'passphrase', 'enable'];
 
         foreach ($metadata as $key => $value) {
             $normalized = strtolower((string) $key);

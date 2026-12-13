@@ -206,7 +206,7 @@ export default function UpdatesIndex({
                         />
                     )}
 
-                <div className="grid gap-6 lg:grid-cols-[1.15fr_0.85fr]">
+                <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex flex-wrap items-center justify-between gap-3">
@@ -405,8 +405,8 @@ function StateBadge({ state }: { state: string }) {
                     : warning
                       ? 'bg-amber-700'
                       : state === 'available'
-                        ? 'bg-emerald-600'
-                        : 'bg-slate-700',
+                        ? 'bg-emerald-600 text-white dark:text-white'
+                        : 'bg-slate-700 text-white dark:text-white',
             )}
         >
             {active && <LoaderCircle className="animate-spin" />}
@@ -752,7 +752,7 @@ function AutomaticPolicy({
                                 <legend className="text-sm font-medium">
                                     {t('updates.days')}
                                 </legend>
-                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                                <div className="grid grid-cols-2 gap-2 2xl:grid-cols-4">
                                     {days.map((day) => (
                                         <label
                                             key={day.value}

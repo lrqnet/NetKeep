@@ -2,7 +2,9 @@
 
 namespace App\Providers;
 
+use App\Services\AccountMailTransport;
 use App\Services\AuditLogger;
+use App\Services\ProviderMail;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
@@ -15,6 +17,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
@@ -34,6 +37,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        foreach (array_keys(ProviderMail::ENDPOINTS) as $provider) {
+            Mail::extend($provider, static fn () => new AccountMailTransport(
+                app(ProviderMail::class), $provider, (string) config("services.{$provider}.key")
+            ));
+        }
         $this->configureDefaults();
         $this->configureRateLimiting();
     }

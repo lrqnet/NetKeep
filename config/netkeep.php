@@ -7,6 +7,10 @@ return [
     ],
 
     'version' => env('NETKEEP_VERSION', 'dev'),
+    'panos_lab' => [
+        'enabled' => env('NETKEEP_LAB_PANOS_API', false) === true,
+        'ips' => array_map('trim', explode(',', (string) env('NETKEEP_LAB_PANOS_API_IPS', ''))),
+    ],
     'source_url' => env('NETKEEP_SOURCE_URL', 'https://github.com/lrqnet/NetKeep'),
     'readme_preview' => [
         'password' => env('NETKEEP_README_DEMO_PASSWORD'),

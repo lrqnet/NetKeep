@@ -31,6 +31,7 @@ var safeHostname = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-
 
 type eventPayload struct {
 	EventID     string `json:"event_id"`
+	RunUUID     string `json:"run_uuid,omitempty"`
 	OccurredAt  string `json:"occurred_at"`
 	Event       string `json:"event"`
 	NodeName    string `json:"node_name"`
@@ -42,6 +43,8 @@ type eventPayload struct {
 	ErrorType   string `json:"error_type,omitempty"`
 	ErrorReason string `json:"error_reason,omitempty"`
 }
+
+var errEventRejected = errors.New("event rejected")
 
 type reporter struct {
 	baseURL  string
@@ -65,32 +68,39 @@ func main() {
 		client:   &http.Client{Timeout: 5 * time.Second},
 	}
 	if err := r.run(os.Environ()); err != nil {
-		fmt.Fprintln(os.Stderr, "reporter delivery failed")
+		if errors.Is(err, errEventRejected) {
+			fmt.Fprintln(os.Stderr, "reporter event rejected")
+		} else {
+			fmt.Fprintln(os.Stderr, "reporter delivery failed")
+		}
 		os.Exit(1)
 	}
 }
 
 func (r reporter) run(environ []string) error {
 	env := environment(environ)
+	terminal := env["OX_EVENT"] == "node_success" || env["OX_EVENT"] == "node_fail"
+	if terminal {
+		defer r.cleanupTraceFiles()
+	}
+	if env["OX_EVENT"] == "node_fail" || env["OX_EVENT"] == "post_store" {
+		defer r.cleanupRepository()
+	}
+
+	if env["OX_NODE_FROM"] == "netkeep:model-test" {
+		return nil
+	}
 	payload, err := newEventPayload(env)
 	if err != nil {
 		return err
 	}
-	terminal := payload.Event == "node_success" || payload.Event == "node_fail"
+	if err := r.sendEvent(payload); err != nil {
+		return err
+	}
 	if terminal {
-		defer r.cleanupTraceFiles()
+		return r.sendTrace(payload)
 	}
-	if payload.Event == "node_fail" || payload.Event == "post_store" {
-		defer r.cleanupRepository()
-	}
-
-	eventErr := r.sendEvent(payload)
-	var traceErr error
-	if terminal {
-		traceErr = r.sendTrace(payload.NodeName, payload.NodeIP)
-	}
-
-	return errors.Join(eventErr, traceErr)
+	return nil
 }
 
 func newEventPayload(env map[string]string) (eventPayload, error) {
@@ -102,6 +112,13 @@ func newEventPayload(env map[string]string) (eventPayload, error) {
 	if !validUUID(node) {
 		return eventPayload{}, errors.New("node identifier is invalid")
 	}
+	var runUUID string
+	if from, ok := strings.CutPrefix(env["OX_NODE_FROM"], "netkeep:"); ok && from != "model-test" {
+		if !validUUID(from) {
+			return eventPayload{}, errors.New("run identifier is invalid")
+		}
+		runUUID = from
+	}
 	id, err := randomUUID()
 	if err != nil {
 		return eventPayload{}, err
@@ -109,6 +126,7 @@ func newEventPayload(env map[string]string) (eventPayload, error) {
 
 	return eventPayload{
 		EventID:     id,
+		RunUUID:     runUUID,
 		OccurredAt:  time.Now().UTC().Format(time.RFC3339Nano),
 		Event:       event,
 		NodeName:    node,
@@ -130,7 +148,7 @@ func (r reporter) sendEvent(payload eventPayload) error {
 	if len(body) > maxPayloadBytes {
 		return errors.New("event payload exceeds limit")
 	}
-	return r.doWithRetry(func() (*http.Request, error) {
+	return r.doWithRetry(payload.EventID, func() (*http.Request, error) {
 		request, requestErr := http.NewRequest(http.MethodPost, r.baseURL+"/internal/oxidized/events", bytes.NewReader(body))
 		if requestErr != nil {
 			return nil, requestErr
@@ -140,15 +158,15 @@ func (r reporter) sendEvent(payload eventPayload) error {
 	})
 }
 
-func (r reporter) sendTrace(node, nodeIP string) error {
-	path, size, err := r.findTrace(nodeIP)
+func (r reporter) sendTrace(payload eventPayload) error {
+	path, size, err := r.findTrace(payload.NodeIP)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	return r.doWithRetry(func() (*http.Request, error) {
+	return r.doWithRetry("", func() (*http.Request, error) {
 		file, openErr := os.Open(path)
 		if openErr != nil {
 			return nil, openErr
@@ -166,19 +184,20 @@ func (r reporter) sendTrace(node, nodeIP string) error {
 			io.Reader
 			io.Closer
 		}{Reader: io.LimitReader(file, length), Closer: file}
-		request, requestErr := http.NewRequest(http.MethodPut, r.baseURL+"/internal/oxidized/diagnostics/"+node+"/trace", body)
+		request, requestErr := http.NewRequest(http.MethodPut, r.baseURL+"/internal/oxidized/diagnostics/"+payload.NodeName+"/trace", body)
 		if requestErr != nil {
 			file.Close()
 			return nil, requestErr
 		}
 		request.ContentLength = length
 		request.Header.Set("Content-Type", "application/octet-stream")
+		request.Header.Set("X-NetKeep-Event-Id", payload.EventID)
 		request.Header.Set("X-NetKeep-Truncated", fmt.Sprintf("%t", size > maxTraceBytes))
 		return request, nil
 	})
 }
 
-func (r reporter) doWithRetry(build func() (*http.Request, error)) error {
+func (r reporter) doWithRetry(eventID string, build func() (*http.Request, error)) error {
 	var lastErr error
 	for attempt := 0; attempt < 2; attempt++ {
 		request, err := build()
@@ -192,9 +211,22 @@ func (r reporter) doWithRetry(build func() (*http.Request, error)) error {
 			lastErr = err
 			continue
 		}
-		_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
+		body, readErr := io.ReadAll(io.LimitReader(response.Body, 4097))
 		response.Body.Close()
 		if response.StatusCode >= 200 && response.StatusCode < 300 {
+			if eventID != "" {
+				var acknowledgement struct {
+					Accepted bool   `json:"accepted"`
+					EventID  string `json:"event_id"`
+				}
+				if readErr != nil || len(body) > 4096 || json.Unmarshal(body, &acknowledgement) != nil || acknowledgement.EventID != eventID {
+					lastErr = errors.New("invalid event acknowledgement")
+					continue
+				}
+				if !acknowledgement.Accepted {
+					return errEventRejected
+				}
+			}
 			return nil
 		}
 		lastErr = fmt.Errorf("unexpected response status %d", response.StatusCode)

@@ -4,6 +4,8 @@ namespace Tests\Feature\NetKeep;
 
 use App\Enums\DangerousFeature;
 use App\Enums\ReleaseCompatibility;
+use App\Enums\UpdateOperationStatus;
+use App\Enums\UpdateTrigger;
 use App\Enums\UserRole;
 use App\Jobs\CheckForUpdates;
 use App\Jobs\PrepareUpdateOperation;
@@ -14,6 +16,7 @@ use App\Models\UpdateOperation;
 use App\Models\UpdateReleaseState;
 use App\Models\User;
 use App\Services\DangerousFeatureService;
+use App\Services\UpdateOperationService;
 use App\Services\UpdateStatusReconciler;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -21,7 +24,9 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class UpdateManagementTest extends TestCase
@@ -343,6 +348,84 @@ class UpdateManagementTest extends TestCase
                 ->where('netkeep.update.operation', null));
     }
 
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function unsafeOperations(): array
+    {
+        return [
+            'stale candidate' => [['status' => 'failed']],
+            'host steps required' => [['requires_host_steps' => true]],
+            'no safe rollback' => [['rollback_safe' => false]],
+            'unsupported' => [['compatibility' => ReleaseCompatibility::Unsupported]],
+            'major mismatch' => [['available_version' => '2.0.0']],
+        ];
+    }
+
+    /** @param array<string, mixed> $overrides */
+    private function eligibleRelease(array $overrides = []): UpdateReleaseState
+    {
+        return UpdateReleaseState::query()->create(array_replace([
+            'organization_id' => Organization::query()->firstOrFail()->id,
+            'status' => 'available',
+            'available_version' => '1.0.2',
+            'compatibility' => ReleaseCompatibility::SameMajor,
+            'manual_eligible' => true,
+            'automatic_eligible' => true,
+            'rollback_safe' => true,
+        ], $overrides));
+    }
+
+    /** @param array<string, mixed> $overrides */
+    #[DataProvider('unsafeOperations')]
+    public function test_cached_eligibility_cannot_bypass_update_policy(array $overrides): void
+    {
+        $this->eligibleRelease($overrides);
+        $this->expectException(ValidationException::class);
+        app(UpdateOperationService::class)->create(UpdateTrigger::Automatic, null);
+    }
+
+    public function test_a_failed_update_cannot_loop_automatically(): void
+    {
+        $this->eligibleRelease();
+        $service = app(UpdateOperationService::class);
+        $first = $service->create(UpdateTrigger::Automatic, null);
+        $first->update(['status' => UpdateOperationStatus::Failed]);
+        $this->expectException(ValidationException::class);
+        $service->create(UpdateTrigger::Automatic, null);
+    }
+
+    public function test_unacknowledged_recovery_blocks_another_release(): void
+    {
+        $release = $this->eligibleRelease();
+        $service = app(UpdateOperationService::class);
+        $first = $service->create(UpdateTrigger::Automatic, null);
+        $first->update(['status' => UpdateOperationStatus::RecoveryRequired]);
+        $release->update(['available_version' => '1.0.3']);
+        $this->expectException(ValidationException::class);
+        $service->create(UpdateTrigger::Automatic, null);
+    }
+
+    public function test_success_requires_the_target_version_after_restart(): void
+    {
+        $this->eligibleRelease();
+        $operation = app(UpdateOperationService::class)->create(UpdateTrigger::Automatic, null);
+        $operation->update(['status' => UpdateOperationStatus::Restarting]);
+        $exchangePath = storage_path('framework/testing/update-reconcile-'.Str::uuid());
+        config(['netkeep.updates.exchange_path' => $exchangePath]);
+
+        try {
+            File::ensureDirectoryExists($exchangePath.'/status');
+            File::put($exchangePath.'/status/'.$operation->uuid.'.json', json_encode([
+                'operation_uuid' => $operation->uuid,
+                'status' => 'succeeded',
+            ], JSON_THROW_ON_ERROR));
+            $this->assertSame(1, app(UpdateStatusReconciler::class)->reconcile());
+            $this->assertSame(UpdateOperationStatus::RecoveryRequired, $operation->refresh()->status);
+            $this->assertSame('update_target_mismatch', $operation->safe_error_code);
+        } finally {
+            File::deleteDirectory($exchangePath);
+        }
+    }
+
     public function test_reconciler_records_each_updater_progress_transition(): void
     {
         $owner = User::factory()->create(['role' => UserRole::Owner]);
@@ -378,6 +461,21 @@ class UpdateManagementTest extends TestCase
             $this->assertSame('downloading', $operation->status->value);
             $this->assertTrue($operation->last_progress_at->greaterThan(now()->subMinute()));
             $this->assertFileDoesNotExist($exchangePath.'/status/'.$operation->uuid.'.json');
+
+            $path = $exchangePath.'/status/'.$operation->uuid.'.json';
+            config(['netkeep.version' => '1.0.2']);
+            foreach (['.processing' => 'restarting', '' => 'succeeded'] as $suffix => $status) {
+                File::put($path.$suffix, json_encode([
+                    'operation_uuid' => $operation->uuid,
+                    'status' => $status,
+                ], JSON_THROW_ON_ERROR));
+            }
+            $this->assertSame(1, app(UpdateStatusReconciler::class)->reconcile());
+            $this->assertSame(UpdateOperationStatus::Restarting, $operation->refresh()->status);
+            $this->assertFileExists($path);
+            $this->assertSame(1, app(UpdateStatusReconciler::class)->reconcile());
+            $this->assertSame(UpdateOperationStatus::Succeeded, $operation->refresh()->status);
+            $this->assertFileDoesNotExist($path);
         } finally {
             File::deleteDirectory($exchangePath);
         }

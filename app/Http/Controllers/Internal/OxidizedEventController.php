@@ -6,7 +6,6 @@ use App\Enums\CollectionRunStatus;
 use App\Enums\CollectionTrigger;
 use App\Http\Controllers\Controller;
 use App\Jobs\ReconcileCollectionRun;
-use App\Models\CollectionRun;
 use App\Models\CollectionRunEvent;
 use App\Models\Device;
 use App\Services\CollectionErrorClassifier;
@@ -15,6 +14,7 @@ use App\Services\CollectionRunService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class OxidizedEventController extends Controller
@@ -32,6 +32,7 @@ class OxidizedEventController extends Controller
         );
         $data = $request->validate([
             'event_id' => ['required', 'uuid'],
+            'run_uuid' => ['nullable', 'uuid'],
             'occurred_at' => ['required', 'date'],
             'event' => ['required', Rule::in(['node_success', 'node_fail', 'post_store'])],
             'node_name' => ['required', 'uuid'],
@@ -43,70 +44,78 @@ class OxidizedEventController extends Controller
             'error_type' => ['nullable', 'string', 'max:512'],
             'error_reason' => ['nullable', 'string', 'max:4096'],
         ]);
-        $existing = CollectionRunEvent::query()
-            ->with('run.device')
-            ->where('event_id', $data['event_id'])
-            ->first();
-        if ($existing) {
-            abort_unless($existing->run->device->uuid === $data['node_name'], 409);
-
-            return response()->json(['accepted' => true, 'event_id' => $existing->event_id], 202)
-                ->header('Cache-Control', 'no-store');
-        }
-        $occurredAt = Carbon::parse($data['occurred_at']);
-        abort_if($occurredAt->isBefore(now()->subMinutes(5)) || $occurredAt->isAfter(now()->addMinute()), 422);
-        $device = Device::query()->where('uuid', $data['node_name'])->firstOrFail();
-        $runQuery = CollectionRun::query()
-            ->where('device_id', $device->id)
-            ->where('created_at', '>=', now()->subMinutes(10));
-        $run = $data['event'] === 'node_fail'
-            ? $runQuery->whereIn('status', [CollectionRunStatus::Dispatched, CollectionRunStatus::Running])
-                ->latest('id')
-                ->first()
-            : $runQuery->whereIn('status', [
-                CollectionRunStatus::Dispatched,
-                CollectionRunStatus::Running,
-                CollectionRunStatus::Succeeded,
-            ])->latest('id')->first();
-        if (! $run) {
-            return response()->json(['accepted' => false, 'event_id' => $data['event_id']], 202)
-                ->header('Cache-Control', 'no-store');
-        }
-        $source = $run->trigger === CollectionTrigger::Diagnostic ? 'sandbox' : 'oxidized';
         $code = match ((string) $data['event']) {
             'node_success' => 'engine_succeeded',
             'node_fail' => 'failure',
             'post_store' => 'configuration_stored',
             default => 'engine_event',
         };
-        $errorCode = $data['event'] === 'node_fail'
-            ? $errors->classify($data['error_type'] ?? null, $data['error_reason'] ?? null)
-            : null;
-        $event = $events->record(
-            $run,
-            $code,
-            $source,
-            $data['event'] === 'node_fail' ? 'error' : 'info',
-            $data['event'] === 'node_fail'
-                ? trim(($data['error_type'] ?? '').' '.($data['error_reason'] ?? ''))
-                : null,
-            array_filter([
-                'job_status' => $data['job_status'] ?? null,
-                'job_time' => $data['job_time'] ?? null,
-                'model' => $data['node_model'] ?? null,
-                'group' => $data['node_group'] ?? null,
-                'error_code' => $errorCode,
-            ], static fn (mixed $value): bool => $value !== null && $value !== ''),
-            $data['event_id'],
-            $occurredAt,
-        );
-        if ($errorCode !== null) {
-            $runs->fail($run, $errorCode, recordEvent: false);
-        } elseif ($data['event'] === 'post_store' && $run->trigger !== CollectionTrigger::Diagnostic) {
-            ReconcileCollectionRun::dispatch($run->id);
-        }
+        $accepted = DB::transaction(function () use ($data, $code, $events, $errors, $runs): bool {
+            $device = Device::query()->where('uuid', $data['node_name'])->lockForUpdate()->firstOrFail();
+            $existing = CollectionRunEvent::query()->with('run')->where('event_id', $data['event_id'])->first();
+            if ($existing) {
+                abort_unless(
+                    $existing->run->device_id === $device->id
+                    && $existing->code === $code
+                    && (! isset($data['run_uuid']) || $existing->run->uuid === $data['run_uuid']),
+                    409,
+                );
 
-        return response()->json(['accepted' => true, 'event_id' => $event->event_id], 202)
+                return true;
+            }
+
+            $occurredAt = Carbon::parse($data['occurred_at'])->utc();
+            abort_if($occurredAt->isBefore(now()->subMinutes(5)) || $occurredAt->isAfter(now()->addMinute()), 422);
+            // Legacy reporters only provide the device UUID. Never fall back to an older attempt.
+            $run = $device->collectionRuns()
+                ->whereNotNull('started_at')
+                ->latest('id')
+                ->lockForUpdate()
+                ->first();
+            if (! $run || ! $run->started_at || $occurredAt->isBefore($run->started_at)
+                || (isset($data['run_uuid']) && $data['run_uuid'] !== $run->uuid)) {
+                return false;
+            }
+            if ($run->status !== CollectionRunStatus::Running) {
+                $expected = $data['event'] === 'node_fail' ? CollectionRunStatus::Failed : CollectionRunStatus::Succeeded;
+                if ($run->status !== $expected || ! $run->finished_at
+                    || $occurredAt->isAfter($run->finished_at->copy()->endOfSecond())) {
+                    return false;
+                }
+            }
+            $source = $run->trigger === CollectionTrigger::Diagnostic ? 'sandbox' : 'oxidized';
+            $errorCode = $data['event'] === 'node_fail'
+                ? $errors->classify($data['error_type'] ?? null, $data['error_reason'] ?? null, $data['job_status'] ?? null)
+                : null;
+            $events->record(
+                $run,
+                $code,
+                $source,
+                $data['event'] === 'node_fail' ? 'error' : 'info',
+                $data['event'] === 'node_fail'
+                    ? trim(($data['error_type'] ?? '').' '.($data['error_reason'] ?? ''))
+                    : null,
+                array_filter([
+                    'job_status' => $data['job_status'] ?? null,
+                    'job_time' => $data['job_time'] ?? null,
+                    'model' => $data['node_model'] ?? null,
+                    'group' => $data['node_group'] ?? null,
+                    'error_code' => $errorCode,
+                ], static fn (mixed $value): bool => $value !== null && $value !== ''),
+                $data['event_id'],
+                $occurredAt,
+            );
+            if ($errorCode !== null) {
+                $runs->fail($run, $errorCode, recordEvent: false);
+            } elseif ($run->status === CollectionRunStatus::Running
+                && $data['event'] === 'post_store' && $run->trigger !== CollectionTrigger::Diagnostic) {
+                ReconcileCollectionRun::dispatch($run->id)->afterCommit();
+            }
+
+            return true;
+        });
+
+        return response()->json(['accepted' => $accepted, 'event_id' => $data['event_id']], 202)
             ->header('Cache-Control', 'no-store');
     }
 }

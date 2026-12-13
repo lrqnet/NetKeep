@@ -1,195 +1,128 @@
-import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
-import AxeBuilder from '@axe-core/playwright';
+import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import {
-    gotoWithTlsRetry,
-    reloadWithNetworkRetry,
-} from './support/navigation';
+import type { UpdateOperation } from '../../resources/js/types/updates';
+import { fulfillInertiaPage } from './support/navigation';
+import type { InertiaPayload } from './support/navigation';
+import { exerciseUpdateFeedback } from './support/update-feedback';
 
-const project = process.env.NETKEEP_E2E_PROJECT ?? 'netkeep-e2e';
-const root = resolve(import.meta.dirname, '../..');
-const composeFiles = [
-    '--file',
-    'compose.yaml',
-    '--file',
-    'compose.dev.yaml',
-    '--file',
-    'compose.e2e.yaml',
-];
-
-test('reauthenticates once and preserves update feedback across navigation and restart', async ({
+test('shows update progress and dismissal with isolated responses', async ({
     page,
-    request,
 }) => {
-    test.setTimeout(240_000);
-    compose('stop', 'worker');
-    appPhp(`
-        require "vendor/autoload.php";
-        $app = require "bootstrap/app.php";
-        $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();
-        $organization = App\\Models\\Organization::query()->firstOrFail();
-        App\\Models\\UpdateReleaseState::query()->updateOrCreate(
-            ["organization_id" => $organization->id],
-            [
-                "status" => "available",
-                "available_version" => "1.0.6",
-                "compatibility" => "same_major",
-                "assets" => [
-                    "compose.yaml" => [
-                        "url" => "https://github.com/lrqnet/NetKeep/releases/download/v1.0.6/compose.yaml",
-                        "size" => 1,
-                    ],
-                    "update-manifest.json" => [
-                        "url" => "https://github.com/lrqnet/NetKeep/releases/download/v1.0.6/update-manifest.json",
-                        "size" => 1,
-                    ],
-                    "update-manifest.sigstore.json" => [
-                        "url" => "https://github.com/lrqnet/NetKeep/releases/download/v1.0.6/update-manifest.sigstore.json",
-                        "size" => 1,
-                    ],
-                ],
-                "manual_eligible" => true,
-                "automatic_eligible" => true,
-                "rollback_safe" => true,
-                "requires_host_steps" => false,
-                "estimated_downtime_seconds" => 300,
-                "last_attempt_at" => now(),
-                "last_success_at" => now(),
-            ],
-        );
-    `);
+    const requestedAt = new Date().toISOString();
+    const uuid = randomUUID();
+    let operation: UpdateOperation | null = null;
+    let updatesPage: InertiaPayload | undefined;
+    const actions: string[] = [];
 
-    try {
-        await gotoWithTlsRetry(page, '/updates');
-        await expect(
-            page.getByRole('button', { name: 'Update now' }),
-        ).toBeEnabled();
-        await page.getByRole('button', { name: 'Update now' }).click();
-        await page.getByRole('checkbox').check();
-        await page
-            .getByLabel('Confirm your password')
-            .fill('NetKeep-E2E-2026!');
+    function customize(payload: InertiaPayload) {
+        const shared = payload.props.netkeep as { update: unknown };
+        shared.update = { available: true, version: '1.0.6', operation };
 
-        const accessibility = await new AxeBuilder({ page })
-            .include('[role="dialog"]')
-            .analyze();
-        expect(
-            accessibility.violations.filter((violation) =>
-                ['critical', 'serious'].includes(violation.impact ?? ''),
-            ),
-        ).toEqual([]);
+        if (payload.component !== 'updates/index') {
+            return;
+        }
 
-        const reauthentication = page.waitForResponse(
-            (response) =>
-                response.url().endsWith('/updates/reauthenticate') &&
-                response.request().method() === 'POST',
-        );
-        const operation = page.waitForResponse(
-            (response) =>
-                response.url().endsWith('/updates/run') &&
-                response.request().method() === 'POST',
-        );
-        await page.getByRole('button', { name: 'Start update' }).click();
-        expect([302, 303]).toContain((await reauthentication).status());
-        expect([302, 303]).toContain((await operation).status());
-
-        await expect(
-            page.getByText('Update request received', { exact: true }),
-        ).toBeVisible();
-        await reloadWithNetworkRetry(page);
-        await expect(
-            page.getByText('Update request received', { exact: true }),
-        ).toBeVisible();
-
-        await gotoWithTlsRetry(page, '/dashboard');
-        await expect(
-            page.getByText('Updating v1.0.3 to v1.0.6', { exact: true }),
-        ).toBeVisible();
-
-        compose('restart', 'app');
-        await expect
-            .poll(
-                async () => {
-                    try {
-                        return (await request.get('/up')).status();
-                    } catch {
-                        return 0;
-                    }
-                },
-                { timeout: 120_000 },
-            )
-            .toBe(200);
-        await reloadWithNetworkRetry(page);
-        await expect(
-            page.getByText('Updating v1.0.3 to v1.0.6', { exact: true }),
-        ).toBeVisible();
-
-        appPhp(`
-            require "vendor/autoload.php";
-            $app = require "bootstrap/app.php";
-            $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();
-            App\\Models\\UpdateOperation::query()->latest("requested_at")->firstOrFail()->update([
-                "status" => "succeeded",
-                "completed_at" => now(),
-                "last_progress_at" => now(),
-            ]);
-        `);
-        await reloadWithNetworkRetry(page);
-        await expect(
-            page.getByText('NetKeep v1.0.6 was installed successfully.', {
-                exact: true,
-            }),
-        ).toBeVisible();
-        await reloadWithNetworkRetry(page);
-        await expect(
-            page.getByText('NetKeep v1.0.6 was installed successfully.', {
-                exact: true,
-            }),
-        ).toBeVisible();
-
-        await page.getByRole('link', { name: 'View progress' }).click();
-        await expect(
-            page.getByText('Update completed', { exact: true }),
-        ).toBeVisible();
-        const acknowledgement = page.waitForResponse(
-            (response) =>
-                response.url().includes('/updates/operations/') &&
-                response.url().endsWith('/acknowledge') &&
-                response.request().method() === 'POST',
-        );
-        await page.getByRole('button', { name: 'Dismiss status' }).click();
-        expect([302, 303]).toContain((await acknowledgement).status());
-        await expect(
-            page.getByText('Update completed', { exact: true }),
-        ).not.toBeVisible();
-    } finally {
-        appPhp(`
-            require "vendor/autoload.php";
-            $app = require "bootstrap/app.php";
-            $app->make(Illuminate\\Contracts\\Console\\Kernel::class)->bootstrap();
-            Illuminate\\Support\\Facades\\DB::table("jobs")
-                ->where("payload", "like", "%PrepareUpdateOperation%")
-                ->delete();
-            App\\Models\\UpdateOperation::query()
-                ->whereNull("acknowledged_at")
-                ->update(["acknowledged_at" => now()]);
-        `);
-        compose('start', 'worker');
+        updatesPage = payload;
+        payload.props.operation = operation;
+        payload.props.updater = { online: true, checked_at: requestedAt };
+        payload.props.release = {
+            ...(payload.props.release as object),
+            status: 'available',
+            current: '1.0.3',
+            candidate: '1.0.6',
+            compatibility: 'same_major',
+            manual_eligible: true,
+            automatic_eligible: false,
+            rollback_safe: true,
+            requires_host_steps: false,
+            estimated_downtime_seconds: 300,
+            last_error_code: null,
+        };
     }
-});
 
-function compose(...args: string[]): void {
-    execFileSync(
-        'docker',
-        ['compose', '--project-name', project, ...composeFiles, ...args],
-        {
-            cwd: root,
-            stdio: 'pipe',
-        },
+    await page.route('**/dashboard', (route) => {
+        const partial = route.request().headers()['x-inertia-partial-data'];
+
+        if (partial && !partial.split(',').includes('netkeep')) {
+            return route.continue();
+        }
+
+        return fulfillInertiaPage(route, customize);
+    });
+    await page.route('**/updates', (route) =>
+        fulfillInertiaPage(route, customize),
     );
-}
+    await page.route('**/updates/**', async (route) => {
+        const request = route.request();
+        const path = new URL(request.url()).pathname;
 
-function appPhp(code: string): void {
-    compose('exec', '--no-TTY', 'app', 'php', '-r', code);
-}
+        if (
+            request.method() === 'GET' &&
+            path === `/updates/operations/${uuid}`
+        ) {
+            await route.fulfill({ json: operation });
+
+            return;
+        }
+
+        if (request.method() !== 'POST' || !updatesPage) {
+            throw new Error('Unexpected update request');
+        }
+
+        actions.push(path);
+
+        switch (path) {
+            case '/updates/reauthenticate':
+                expect(request.postDataJSON().password).toBeTruthy();
+                break;
+            case '/updates/run':
+                expect(request.postDataJSON().to_version).toBe('1.0.6');
+                operation = {
+                    uuid,
+                    trigger: 'manual',
+                    status: 'queued',
+                    from_version: '1.0.3',
+                    to_version: '1.0.6',
+                    compatibility: 'same_major',
+                    safe_error_code: null,
+                    requested_at: requestedAt,
+                    started_at: null,
+                    completed_at: null,
+                    last_progress_at: requestedAt,
+                    acknowledged_at: null,
+                    elapsed_seconds: 0,
+                    stalled: false,
+                    stalled_after_seconds: 120,
+                };
+                break;
+            case `/updates/operations/${uuid}/acknowledge`:
+                operation = null;
+                break;
+            default:
+                throw new Error('Unexpected update action');
+        }
+
+        customize(updatesPage);
+        await route.fulfill({
+            headers: { 'X-Inertia': 'true' },
+            json: updatesPage,
+        });
+    });
+
+    await exerciseUpdateFeedback(page, {
+        expectedStatuses: [200],
+        complete: () => {
+            if (!operation) {
+                throw new Error('No queued operation');
+            }
+
+            operation.status = 'succeeded';
+            operation.completed_at = new Date().toISOString();
+        },
+    });
+    expect(actions).toEqual([
+        '/updates/reauthenticate',
+        '/updates/run',
+        `/updates/operations/${uuid}/acknowledge`,
+    ]);
+});

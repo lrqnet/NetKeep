@@ -15,8 +15,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tests.yml
+
+  security:
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/security.yml
+
   preflight:
+    needs: [tests, security]
     runs-on: ubuntu-latest
+    outputs:
+      oxidized_version: ${{ steps.inputs.outputs.oxidized_version }}
     permissions:
       contents: read
       packages: read
@@ -26,20 +41,25 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Validate tag and release inputs
+        id: inputs
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          STABLE="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          test "$STABLE" = "v$(jq -er .validated_source_version .github/release-policy.json)"
           REMOTE_MAIN="$(git ls-remote origin refs/heads/main | cut -f1)"
           REMOTE_TAG="$(git ls-remote --tags origin "refs/tags/${GITHUB_REF_NAME}" | cut -f1)"
           REMOTE_TAG_COMMIT="$(git ls-remote --tags origin "refs/tags/${GITHUB_REF_NAME}^{}" | cut -f1)"
           test -n "${REMOTE_TAG}"
           test -n "${REMOTE_TAG_COMMIT}"
           test "${REMOTE_TAG}" != "${REMOTE_TAG_COMMIT}"
+          test "${REMOTE_TAG_COMMIT}" = "$(git rev-parse HEAD)"
           sh scripts/release-preflight.sh \
             "${GITHUB_REF_NAME}" \
             "${REMOTE_TAG_COMMIT}" \
             "${REMOTE_MAIN}" \
             tag
+          echo "oxidized_version=$(cat docker/oxidized/version.txt)" >> "$GITHUB_OUTPUT"
           RELEASE_ERROR="$(mktemp)"
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>"${RELEASE_ERROR}"; then
             echo "GitHub release ${GITHUB_REF_NAME} already exists"
@@ -61,6 +81,8 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Reject previously published immutable tags
+        env:
+          OXIDIZED_VERSION: ${{ steps.inputs.outputs.oxidized_version }}
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           assert_absent() {
@@ -79,8 +101,8 @@ jobs:
           assert_absent "ghcr.io/lrqnet/netkeep:${VERSION}"
           assert_absent "docker.io/lrqnet/netkeep-updater:${VERSION}"
           assert_absent "ghcr.io/lrqnet/netkeep-updater:${VERSION}"
-          assert_absent "docker.io/lrqnet/netkeep-oxidized:0.37.0-r10"
-          assert_absent "ghcr.io/lrqnet/netkeep-oxidized:0.37.0-r10"
+          assert_absent "docker.io/lrqnet/netkeep-oxidized:${OXIDIZED_VERSION}"
+          assert_absent "ghcr.io/lrqnet/netkeep-oxidized:${OXIDIZED_VERSION}"
 
   netkeep-image:
     needs: preflight
@@ -130,7 +152,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=netkeep
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
         with:
-          cosign-release: v3.1.4
+          cosign-release: v3.1.6
       - name: Sign NetKeep image
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -165,7 +187,7 @@ jobs:
           images: |
             ghcr.io/lrqnet/netkeep-oxidized
             docker.io/lrqnet/netkeep-oxidized
-          tags: type=raw,value=0.37.0-r10
+          tags: type=raw,value=${{ needs.preflight.outputs.oxidized_version }}
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
@@ -181,7 +203,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=netkeep-oxidized
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
         with:
-          cosign-release: v3.1.4
+          cosign-release: v3.1.6
       - name: Sign NetKeep Oxidized image
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -236,7 +258,7 @@ jobs:
           cache-to: type=gha,mode=max,scope=netkeep-updater
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
         with:
-          cosign-release: v3.1.4
+          cosign-release: v3.1.6
       - name: Sign NetKeep updater image
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -246,6 +268,7 @@ jobs:
 
   release-compose:
     needs:
+      - preflight
       - netkeep-image
       - oxidized-image
       - updater-image
@@ -260,6 +283,7 @@ jobs:
       - name: Create digest-pinned release Compose
         env:
           APP_DIGEST: ${{ needs.netkeep-image.outputs.digest }}
+          OXIDIZED_VERSION: ${{ needs.preflight.outputs.oxidized_version }}
           OXIDIZED_DIGEST: ${{ needs.oxidized-image.outputs.digest }}
           UPDATER_DIGEST: ${{ needs.updater-image.outputs.digest }}
         run: |
@@ -268,44 +292,42 @@ jobs:
           mkdir -p dist
           sed \
             -e "s#docker.io/lrqnet/netkeep:${VERSION}#docker.io/lrqnet/netkeep@${APP_DIGEST}#g" \
-            -e "s#docker.io/lrqnet/netkeep-oxidized:0.37.0-r10#docker.io/lrqnet/netkeep-oxidized@${OXIDIZED_DIGEST}#g" \
+            -e "s#docker.io/lrqnet/netkeep-oxidized:${OXIDIZED_VERSION}#docker.io/lrqnet/netkeep-oxidized@${OXIDIZED_DIGEST}#g" \
             -e "s#docker.io/lrqnet/netkeep-updater:${VERSION}#docker.io/lrqnet/netkeep-updater@${UPDATER_DIGEST}#g" \
             compose.yaml > dist/compose.yaml
-          grep -q "docker.io/lrqnet/netkeep@sha256:" dist/compose.yaml
-          grep -q "docker.io/lrqnet/netkeep-oxidized@sha256:" dist/compose.yaml
-          grep -q "docker.io/lrqnet/netkeep-updater@sha256:" dist/compose.yaml
-          docker compose -f dist/compose.yaml config --quiet
-      - name: Create signed update manifest
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          COMPOSE_SHA="$(sha256sum dist/compose.yaml | cut -d' ' -f1)"
-          IMAGES="$(docker compose -f dist/compose.yaml config --images | sort -u | jq -R . | jq -s .)"
-          jq -n \
-            --arg version "${VERSION}" \
-            --arg compose_sha "sha256:${COMPOSE_SHA}" \
-            --argjson images "${IMAGES}" \
-            '{
-              schema: 1,
-              version: $version,
-              minimum_source_version: "1.0.0",
-              manual_source_majors: [1],
-              automatic_eligible: true,
-              rollback_safe: true,
-              requires_host_steps: false,
-              estimated_downtime_seconds: 300,
-              compose_sha256: $compose_sha,
-              images: $images
-            }' > dist/update-manifest.json
+          bash scripts/release-manifest.sh generate "$VERSION" dist \
+            "$APP_DIGEST" "$OXIDIZED_DIGEST" "$UPDATER_DIGEST" > dist/update-manifest.json
       - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
         with:
-          cosign-release: v3.1.4
+          cosign-release: v3.1.6
       - name: Sign update manifest
         run: cosign sign-blob --yes --bundle dist/update-manifest.sigstore.json dist/update-manifest.json
+      - name: Verify signature, policy and all Compose services before attaching assets
+        run: bash scripts/release-manifest.sh verify "${GITHUB_REF_NAME#v}" dist
+      - name: Sign and verify the one-time panel preparation for v1.0.13
+        if: github.ref_name == 'v1.1.0'
+        run: |
+          bash scripts/prepared-release.sh manifest dist > dist/prepared-manifest.json
+          cp scripts/prepare-panel-update.sh dist/
+          for file in prepared-manifest.json prepare-panel-update.sh; do
+            bundle="dist/${file%.*}.sigstore.json"
+            cosign sign-blob --yes --bundle "$bundle" "dist/$file"
+            cosign verify-blob --trusted-root docker/updater/trusted_root.json \
+              --bundle "$bundle" \
+              --certificate-identity "https://github.com/lrqnet/NetKeep/.github/workflows/release.yml@refs/tags/$GITHUB_REF_NAME" \
+              --certificate-oidc-issuer https://token.actions.githubusercontent.com "dist/$file"
+          done
+          bash scripts/prepared-release.sh feed dist > dist/prepared-releases.json
       - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64
         with:
           generate_release_notes: true
+          body: |
+            Read the [upgrade guide](https://github.com/lrqnet/NetKeep/blob/${{ github.ref_name }}/docs/UPGRADE.md) and verify an independent backup first.
+            Installations on v1.0.13 need a one-time host preparation to enable the panel update to v1.1.0.
           files: |
             dist/compose.yaml
             dist/update-manifest.json
             dist/update-manifest.sigstore.json
+            dist/prepared-*
+            dist/prepare-panel-update.*
             THIRD_PARTY_NOTICES

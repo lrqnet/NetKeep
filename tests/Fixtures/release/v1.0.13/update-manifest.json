@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "version": "1.0.13",
+  "minimum_source_version": "1.0.0",
+  "manual_source_majors": [
+    1
+  ],
+  "automatic_eligible": true,
+  "rollback_safe": true,
+  "requires_host_steps": false,
+  "estimated_downtime_seconds": 300,
+  "compose_sha256": "sha256:de943f1720eb39a0b2a5dafa4f746987015081a925cc1b9fd58c09797b624398",
+  "images": [
+    "docker.io/lrqnet/netkeep-oxidized@sha256:eff142da57eea0eb86ca56a4b210a861be7488fcb938cd489b1ecffae3d1421f",
+    "docker.io/lrqnet/netkeep-updater@sha256:0abe8f9a4a0cd0519db84f3f92454ac62321071dc3402c70105d86b23a8dbf25",
+    "docker.io/lrqnet/netkeep@sha256:0b2537539629cd2230940172f9a6664c0f4e7a3feca303f123b3c3cd80ebfb0f",
+    "postgres:18.4-bookworm@sha256:882236b897e39051d2368c5ccc6cda944904723506b2dfc97f2a8f5bc9afa382"
+  ]
+}

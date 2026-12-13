@@ -22,7 +22,7 @@ class BackupRun extends Model
     /** @return BelongsTo<Device, $this> */
     public function device(): BelongsTo
     {
-        return $this->belongsTo(Device::class);
+        return $this->belongsTo(Device::class)->withTrashed();
     }
 
     /** @return BelongsTo<CollectionRun, $this> */

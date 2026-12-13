@@ -9,12 +9,14 @@ use App\Enums\DeviceStatus;
 use App\Enums\UserRole;
 use App\Jobs\ReconcileCollectionRun;
 use App\Jobs\RunDeviceDiagnostic;
+use App\Jobs\SendAlert;
 use App\Models\CollectionRun;
 use App\Models\Device;
 use App\Models\User;
 use App\Services\CollectionErrorClassifier;
 use App\Services\CollectionRetentionService;
 use App\Services\CollectionRunEventService;
+use App\Services\CollectionRunService;
 use App\Services\CollectionTechnicalSanitizer;
 use App\Services\CollectionTraceCrypto;
 use App\Services\DeviceApprovalService;
@@ -103,6 +105,7 @@ class CollectionDiagnosticsTest extends TestCase
 
     public function test_reporter_event_is_idempotent_and_node_fail_ends_the_active_run(): void
     {
+        Queue::fake();
         $device = $this->approvedDevice();
         $run = $this->collectionRun($device, CollectionRunStatus::Running);
         $payload = [
@@ -134,6 +137,116 @@ class CollectionDiagnosticsTest extends TestCase
         $response->assertAccepted();
         $this->assertSame($eventCount, $run->events()->count());
         $this->assertStringNotContainsString('fictional-password', (string) $run->events()->value('technical_message'));
+        Queue::assertPushed(SendAlert::class, 1);
+        Queue::assertPushed(SendAlert::class, fn (SendAlert $job): bool => $job->event === 'failure' && $job->afterCommit);
+        $this->postJson(route('internal.oxidized.events'), ['event' => 'node_success'] + $payload)->assertConflict();
+    }
+
+    public function test_reporter_job_deadline_is_classified_even_without_an_exception(): void
+    {
+        Queue::fake();
+        $device = $this->approvedDevice();
+        $run = $this->collectionRun($device, CollectionRunStatus::Running);
+        $this->withHeaders(['Host' => 'app', 'X-NetKeep-Token' => 'internal-reporter-token'])
+            ->postJson(route('internal.oxidized.events'), [
+                'event_id' => 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+                'occurred_at' => now()->toIso8601String(),
+                'event' => 'node_fail',
+                'node_name' => $device->uuid,
+                'run_uuid' => $run->uuid,
+                'job_status' => 'timelimit',
+            ])->assertAccepted()->assertJsonPath('accepted', true);
+        $this->assertSame(CollectionRunStatus::Failed, $run->refresh()->status);
+        $this->assertSame('collection_timelimit', $run->error_code);
+        Queue::assertPushed(SendAlert::class, 1);
+    }
+
+    public function test_final_retry_accepts_a_legacy_event_after_the_full_fifteen_minute_wait(): void
+    {
+        Queue::fake();
+        $device = $this->approvedDevice();
+        $run = $this->collectionRun($device, CollectionRunStatus::Running);
+        $run->update(['attempt' => 3]);
+        app(CollectionRunService::class)->fail($run, 'engine_failure');
+        $retry = $device->collectionRuns()->where('parent_id', $run->id)->firstOrFail();
+        $this->travel(901)->seconds();
+        $retry->update(['status' => CollectionRunStatus::Running, 'dispatched_at' => now(), 'started_at' => now()]);
+        $this->withHeaders(['Host' => 'app', 'X-NetKeep-Token' => 'internal-reporter-token'])
+            ->postJson(route('internal.oxidized.events'), [
+                'event_id' => 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+                'occurred_at' => now()->toIso8601String(),
+                'event' => 'node_fail',
+                'node_name' => $device->uuid,
+            ])->assertAccepted()->assertJsonPath('accepted', true);
+        $this->assertSame(CollectionRunStatus::Failed, $retry->refresh()->status);
+        $this->assertSame(2, $device->refresh()->consecutive_failures);
+        Queue::assertPushed(SendAlert::class, 1);
+    }
+
+    public function test_an_old_attempt_cannot_end_the_new_run_even_if_it_was_queued_for_an_hour(): void
+    {
+        Queue::fake();
+        $device = $this->approvedDevice();
+        $previous = $this->collectionRun($device, CollectionRunStatus::Failed);
+        $run = $this->collectionRun($device, CollectionRunStatus::Running);
+        $run->update(['created_at' => now()->subHour()]);
+        $payload = [
+            'event_id' => 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+            'occurred_at' => now()->toIso8601String(),
+            'event' => 'node_fail',
+            'node_name' => $device->uuid,
+        ];
+        $url = route('internal.oxidized.events');
+        $this->withHeaders(['Host' => 'app', 'X-NetKeep-Token' => 'internal-reporter-token'])
+            ->postJson($url, ['run_uuid' => $previous->uuid] + $payload)
+            ->assertAccepted()->assertJsonPath('accepted', false);
+        $this->postJson($url, ['occurred_at' => now()->subMinute()->toIso8601String()] + $payload)
+            ->assertAccepted()->assertJsonPath('accepted', false);
+        $this->assertSame(CollectionRunStatus::Running, $run->refresh()->status);
+        Queue::assertNothingPushed();
+        $this->postJson($url, ['run_uuid' => $run->uuid] + $payload)
+            ->assertAccepted()->assertJsonPath('accepted', true);
+        $this->postJson($url, ['run_uuid' => $previous->uuid] + $payload)->assertConflict();
+        $this->assertSame(CollectionRunStatus::Failed, $run->refresh()->status);
+        Queue::assertPushed(SendAlert::class, 1);
+    }
+
+    public function test_trace_is_bound_to_the_accepted_diagnostic_event_and_replays_are_idempotent(): void
+    {
+        Queue::fake();
+        $device = $this->approvedDevice();
+        $run = $this->collectionRun($device, CollectionRunStatus::Running, CollectionTrigger::Diagnostic);
+        $run->update(['created_at' => now()->subHour()]);
+        $eventId = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+        $this->withHeaders(['Host' => 'app', 'X-NetKeep-Token' => 'internal-reporter-token'])
+            ->postJson(route('internal.oxidized.events'), [
+                'event_id' => $eventId,
+                'run_uuid' => $run->uuid,
+                'occurred_at' => now()->toIso8601String(),
+                'event' => 'node_fail',
+                'node_name' => $device->uuid,
+            ])->assertAccepted()->assertJsonPath('accepted', true);
+        $next = $this->collectionRun($device, CollectionRunStatus::Running, CollectionTrigger::Diagnostic);
+        $upload = fn (string $id) => $this->call(
+            'PUT',
+            route('internal.oxidized.diagnostics.trace', $device->uuid),
+            server: [
+                'HTTP_HOST' => 'app',
+                'HTTP_X_NETKEEP_TOKEN' => 'internal-reporter-token',
+                'HTTP_X_NETKEEP_EVENT_ID' => $id,
+                'CONTENT_TYPE' => 'application/octet-stream',
+                'CONTENT_LENGTH' => 5,
+            ],
+            content: 'trace',
+        );
+        $upload('bbbbbbbb-cccc-4ddd-8eee-ffffffffffff')->assertNotFound();
+        $upload($eventId)->assertCreated();
+        $upload($eventId)->assertCreated();
+        $this->assertSame(1, $run->artifacts()->count());
+        $this->assertSame(1, $run->events()->where('code', 'trace_stored')->count());
+        $this->assertSame(0, $next->artifacts()->count());
+        $this->assertSame(DeviceStatus::Pending, $device->refresh()->status);
+        Queue::assertNotPushed(SendAlert::class);
     }
 
     public function test_post_store_queues_immediate_git_reconciliation(): void

@@ -1,4 +1,4 @@
-import { Form, Head, router } from '@inertiajs/react';
+import { Form, Head, Link, router } from '@inertiajs/react';
 import { Building2, MapPin, Network, Plus, Tags, Trash2 } from 'lucide-react';
 import { useId } from 'react';
 import { PageHeader } from '@/components/page-header';
@@ -11,6 +11,14 @@ import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/i18n';
 
 type Named = { id: number; name: string };
+type Page<T> = {
+    data: T[];
+    total: number;
+    current_page: number;
+    last_page: number;
+    prev_page_url: string | null;
+    next_page_url: string | null;
+};
 type Site = Named & { location?: string | null };
 type Group = Named & { remove_secrets: boolean };
 type Tag = Named & { color: string };
@@ -26,12 +34,16 @@ export default function CatalogIndex({
     tags,
     manufacturers,
     hardwareModels,
+    manufacturerOptions,
+    filters,
 }: {
-    sites: Site[];
-    groups: Group[];
-    tags: Tag[];
-    manufacturers: Manufacturer[];
-    hardwareModels: HardwareModel[];
+    sites: Page<Site>;
+    groups: Page<Group>;
+    tags: Page<Tag>;
+    manufacturers: Page<Manufacturer>;
+    hardwareModels: Page<HardwareModel>;
+    manufacturerOptions: Named[];
+    filters: { search: string };
 }) {
     const { t } = useI18n();
 
@@ -44,12 +56,30 @@ export default function CatalogIndex({
                     title={t('catalog.title')}
                     description={t('catalog.description')}
                 />
+                <Form
+                    action="/catalog"
+                    method="get"
+                    className="flex flex-wrap gap-2"
+                >
+                    <Input
+                        name="search"
+                        defaultValue={filters.search}
+                        maxLength={120}
+                        aria-label={t('catalog.search')}
+                        placeholder={t('catalog.search')}
+                        className="min-w-0 flex-1"
+                    />
+                    <Button type="submit" variant="outline">
+                        {t('users.search_button')}
+                    </Button>
+                </Form>
                 <div className="grid gap-6 xl:grid-cols-2">
                     <CatalogCard
                         title={t('catalog.sites')}
                         icon={MapPin}
                         kind="site"
-                        items={sites.map((site) => ({
+                        pagination={sites}
+                        items={sites.data.map((site) => ({
                             ...site,
                             detail: site.location ?? undefined,
                         }))}
@@ -71,7 +101,8 @@ export default function CatalogIndex({
                         title={t('catalog.groups')}
                         icon={Network}
                         kind="group"
-                        items={groups.map((group) => ({
+                        pagination={groups}
+                        items={groups.data.map((group) => ({
                             ...group,
                             detail: group.remove_secrets
                                 ? t('catalog.secret_removal_active')
@@ -99,7 +130,8 @@ export default function CatalogIndex({
                         title={t('catalog.tags')}
                         icon={Tags}
                         kind="tag"
-                        items={tags.map((tag) => ({
+                        pagination={tags}
+                        items={tags.data.map((tag) => ({
                             ...tag,
                             detail: tag.color,
                             color: tag.color,
@@ -125,7 +157,8 @@ export default function CatalogIndex({
                         title={t('catalog.manufacturers')}
                         icon={Building2}
                         kind="manufacturer"
-                        items={manufacturers.map((manufacturer) => ({
+                        pagination={manufacturers}
+                        items={manufacturers.data.map((manufacturer) => ({
                             ...manufacturer,
                             detail: manufacturer.website ?? undefined,
                         }))}
@@ -148,7 +181,8 @@ export default function CatalogIndex({
                         title={t('catalog.hardware_models')}
                         icon={Network}
                         kind="hardware_model"
-                        items={hardwareModels.map((model) => ({
+                        pagination={hardwareModels}
+                        items={hardwareModels.data.map((model) => ({
                             ...model,
                             detail: [
                                 model.manufacturer?.name,
@@ -177,14 +211,16 @@ export default function CatalogIndex({
                                         <option value="">
                                             {t('catalog.no_manufacturer')}
                                         </option>
-                                        {manufacturers.map((manufacturer) => (
-                                            <option
-                                                key={manufacturer.id}
-                                                value={manufacturer.id}
-                                            >
-                                                {manufacturer.name}
-                                            </option>
-                                        ))}
+                                        {manufacturerOptions.map(
+                                            (manufacturer) => (
+                                                <option
+                                                    key={manufacturer.id}
+                                                    value={manufacturer.id}
+                                                >
+                                                    {manufacturer.name}
+                                                </option>
+                                            ),
+                                        )}
                                     </select>
                                 </div>
                                 <Field
@@ -207,12 +243,14 @@ function CatalogCard({
     kind,
     items,
     fields,
+    pagination,
 }: {
     title: string;
     icon: React.ComponentType<{ className?: string }>;
     kind: string;
     items: Array<Named & { detail?: string; color?: string }>;
     fields: React.ReactNode;
+    pagination: Page<Named>;
 }) {
     const { t } = useI18n();
 
@@ -222,7 +260,7 @@ function CatalogCard({
                 <CardTitle className="flex items-center gap-2 text-base">
                     <Icon className="size-4 text-emerald-600" />
                     {title}
-                    <Badge variant="secondary">{items.length}</Badge>
+                    <Badge variant="secondary">{pagination.total}</Badge>
                 </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -278,6 +316,46 @@ function CatalogCard({
                         ))
                     )}
                 </div>
+                {pagination.last_page > 1 && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs text-muted-foreground">
+                            {t('common.page_of', {
+                                current: pagination.current_page,
+                                total: pagination.last_page,
+                            })}
+                        </span>
+                        <div className="flex gap-2">
+                            {pagination.prev_page_url ? (
+                                <Button asChild size="sm" variant="outline">
+                                    <Link
+                                        href={pagination.prev_page_url}
+                                        preserveScroll
+                                    >
+                                        {t('common.previous')}
+                                    </Link>
+                                </Button>
+                            ) : (
+                                <Button size="sm" variant="outline" disabled>
+                                    {t('common.previous')}
+                                </Button>
+                            )}
+                            {pagination.next_page_url ? (
+                                <Button asChild size="sm" variant="outline">
+                                    <Link
+                                        href={pagination.next_page_url}
+                                        preserveScroll
+                                    >
+                                        {t('common.next')}
+                                    </Link>
+                                </Button>
+                            ) : (
+                                <Button size="sm" variant="outline" disabled>
+                                    {t('common.next')}
+                                </Button>
+                            )}
+                        </div>
+                    </div>
+                )}
                 <Form
                     action="/catalog"
                     method="post"
@@ -285,10 +363,22 @@ function CatalogCard({
                     options={{ preserveScroll: true }}
                     className="space-y-3 border-t pt-4"
                 >
-                    {({ processing }) => (
+                    {({ processing, errors }) => (
                         <>
                             <input type="hidden" name="kind" value={kind} />
                             {fields}
+                            {Object.values(errors).length > 0 && (
+                                <div
+                                    role="alert"
+                                    className="space-y-1 text-sm text-destructive"
+                                >
+                                    {Object.entries(errors).map(
+                                        ([field, message]) => (
+                                            <p key={field}>{message}</p>
+                                        ),
+                                    )}
+                                </div>
+                            )}
                             <Button
                                 variant="outline"
                                 className="w-full"

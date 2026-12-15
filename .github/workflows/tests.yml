@@ -42,7 +42,7 @@ jobs:
           docker run --rm -v "$PWD:/src" -w /src/oxidized-reporter golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 sh -c 'test -z "$(gofmt -l .)" && go test ./...'
           docker run --rm -v "$PWD:/src" -w /src/sandbox-controller golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 sh -c 'test -z "$(gofmt -l .)" && go test ./...'
           docker run --rm -v "$PWD:/src" -w /src/tests/Fixtures/device-simulator golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 sh -c 'test -z "$(gofmt -l .)" && go test ./...'
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
         with:
           cosign-release: v3.1.6
       - name: Check the release manifest and the signed historical fixture
@@ -69,14 +69,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: shivammathur/setup-php@9a96576163ad88ed6f6f2cbf381c5229baf95677
+      - uses: shivammathur/setup-php@5ce7e2e576dd15b63ab967b972e95cf477a3a6a0
         with:
           php-version: '8.4.28'
           tools: composer:v2
           coverage: none
       - name: Verify patched PHP runtime
         run: php scripts/check-php-security.php
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22'
           cache: npm
@@ -152,13 +152,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: shivammathur/setup-php@9a96576163ad88ed6f6f2cbf381c5229baf95677
+      - uses: shivammathur/setup-php@5ce7e2e576dd15b63ab967b972e95cf477a3a6a0
         with:
           php-version: '8.4.28'
           coverage: none
       - name: Verify patched PHP runtime
         run: php scripts/check-php-security.php
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22'
           cache: npm
@@ -185,7 +185,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22'
           cache: npm

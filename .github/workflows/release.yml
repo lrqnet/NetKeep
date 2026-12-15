@@ -150,7 +150,7 @@ jobs:
           sbom: true
           cache-from: type=gha,scope=netkeep
           cache-to: type=gha,mode=max,scope=netkeep
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
         with:
           cosign-release: v3.1.6
       - name: Sign NetKeep image
@@ -201,7 +201,7 @@ jobs:
           sbom: true
           cache-from: type=gha,scope=netkeep-oxidized
           cache-to: type=gha,mode=max,scope=netkeep-oxidized
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
         with:
           cosign-release: v3.1.6
       - name: Sign NetKeep Oxidized image
@@ -256,7 +256,7 @@ jobs:
           sbom: true
           cache-from: type=gha,scope=netkeep-updater
           cache-to: type=gha,mode=max,scope=netkeep-updater
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
         with:
           cosign-release: v3.1.6
       - name: Sign NetKeep updater image
@@ -297,7 +297,7 @@ jobs:
             compose.yaml > dist/compose.yaml
           bash scripts/release-manifest.sh generate "$VERSION" dist \
             "$APP_DIGEST" "$OXIDIZED_DIGEST" "$UPDATER_DIGEST" > dist/update-manifest.json
-      - uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
         with:
           cosign-release: v3.1.6
       - name: Sign update manifest
@@ -318,7 +318,7 @@ jobs:
               --certificate-oidc-issuer https://token.actions.githubusercontent.com "dist/$file"
           done
           bash scripts/prepared-release.sh feed dist > dist/prepared-releases.json
-      - uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60
         with:
           generate_release_notes: true
           body: |

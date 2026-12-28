@@ -1,6 +1,7 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { DatabaseZap, Plus, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
+import { Pager } from '@/components/pager';
 import { FormField, NativeSelect, PageSection } from '@/components/admin-form';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -145,7 +146,7 @@ export default function IntegrationsIndex({
                                 </Card>
                             ))}
                         </div>
-                        <Pager page={inventoryConflicts} />
+                        <Pager page={inventoryConflicts} preserveScroll />
                     </PageSection>
                 )}
 
@@ -530,53 +531,10 @@ export default function IntegrationsIndex({
                             </CardContent>
                         </Card>
                     </div>
-                    <Pager page={inventorySources} />
+                    <Pager page={inventorySources} preserveScroll />
                 </PageSection>
             </div>
         </>
-    );
-}
-
-function Pager({ page }: { page: Page<unknown> }) {
-    const { t } = useI18n();
-
-    if (page.last_page <= 1) {
-        return null;
-    }
-
-    return (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm text-muted-foreground">
-                {t('common.page_of', {
-                    current: page.current_page,
-                    total: page.last_page,
-                })}
-            </span>
-            <div className="flex gap-2">
-                {page.prev_page_url ? (
-                    <Button asChild size="sm" variant="outline">
-                        <Link href={page.prev_page_url} preserveScroll>
-                            {t('common.previous')}
-                        </Link>
-                    </Button>
-                ) : (
-                    <Button size="sm" variant="outline" disabled>
-                        {t('common.previous')}
-                    </Button>
-                )}
-                {page.next_page_url ? (
-                    <Button asChild size="sm" variant="outline">
-                        <Link href={page.next_page_url} preserveScroll>
-                            {t('common.next')}
-                        </Link>
-                    </Button>
-                ) : (
-                    <Button size="sm" variant="outline" disabled>
-                        {t('common.next')}
-                    </Button>
-                )}
-            </div>
-        </div>
     );
 }
 

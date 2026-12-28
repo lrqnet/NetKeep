@@ -23,4 +23,22 @@ class ModelRubyGeneratorTest extends TestCase
         $this->assertStringContainsString('if vars :enable', $ruby);
         $this->assertStringContainsString("pre_logout 'exit'", $ruby);
     }
+
+    public function test_it_keeps_ascii_models_unchanged_and_makes_non_ascii_literals_binary(): void
+    {
+        $generator = new ModelRubyGenerator;
+        $ascii = $generator->generate('vendor_ascii', ['prompt' => '[>#]', 'comment' => '! ', 'filters' => ['^ntp key .*$']]);
+
+        $this->assertStringContainsString("prompt Regexp.new('^.*[>#]\\s?$')\n", $ascii);
+        $this->assertStringContainsString("comment '! '\n", $ascii);
+        $this->assertStringContainsString("cfg.gsub! Regexp.new('^ntp key .*$'), ''", $ascii);
+        $this->assertStringNotContainsString('.b', $ascii);
+
+        $binary = $generator->generate('vendor_accent', ['prompt' => 'equipé[>#]', 'comment' => '« ', 'filters' => ['^descrição .*$', '^plain$']]);
+
+        $this->assertStringContainsString("prompt Regexp.new('^.*equipé[>#]\\s?$'.b)\n", $binary);
+        $this->assertStringContainsString("comment '« '.b\n", $binary);
+        $this->assertStringContainsString("cfg.gsub! Regexp.new('^descrição .*$'.b), ''", $binary);
+        $this->assertStringContainsString("cfg.gsub! Regexp.new('^plain$'), ''", $binary);
+    }
 }

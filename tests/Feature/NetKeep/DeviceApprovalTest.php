@@ -144,6 +144,7 @@ class DeviceApprovalTest extends TestCase
             'en' => 'The SSH host key could not be obtained. Check that NetKeep can reach the device and that SSH is listening on the configured port.',
             'pt_BR' => 'Não foi possível obter a chave do host SSH. Verifique se o NetKeep alcança o equipamento e se o SSH está ativo na porta configurada.',
             'es' => 'No se pudo obtener la clave del host SSH. Verifica que NetKeep pueda alcanzar el equipo y que SSH esté activo en el puerto configurado.',
+            'fr' => "La clé d'hôte SSH n'a pas pu être obtenue. Vérifiez que NetKeep peut joindre l'équipement et que SSH écoute sur le port configuré.",
         ];
 
         foreach ($messages as $locale => $message) {

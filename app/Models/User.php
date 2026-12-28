@@ -67,9 +67,7 @@ class User extends Authenticatable implements HasLocalePreference, PasskeyUser
             'role' => UserRole::class,
             'is_active' => 'boolean',
             'last_login_at' => 'immutable_datetime',
-            /* @chisel-2fa */
             'two_factor_confirmed_at' => 'datetime',
-            /* @end-chisel-2fa */
         ];
     }
 

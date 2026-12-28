@@ -17,7 +17,7 @@ LAN administrativa / Internet
        +---- rede internal ---- PostgreSQL
        |                     usuário não privilegiado
        |
-       +---- rede internal ---- Oxidized 0.38.1 ---- Git permanente
+       +---- rede internal ---- Oxidized 1.0.0 ---- Git permanente
                     |              |
               device_access    equipamentos aprovados
        |
@@ -30,7 +30,7 @@ Docker socket ---- updater sem rede ---- volume update_exchange ---- Laravel
 ```
 
 Web, workers e scheduler usam a mesma imagem NetKeep, executada como UID 20000.
-Os motores usam uma imagem derivada do Oxidized 0.38.1, com os hashes dos
+Os motores usam uma imagem derivada do Oxidized 1.0.0, com os hashes dos
 modelos e da entrada HTTP registrados em `docker/oxidized/upstream.json`,
 executada como UID 30000. PostgreSQL, Oxidized, sandbox e recovery não publicam
 portas no host.

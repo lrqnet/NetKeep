@@ -12,10 +12,18 @@ use App\Models\CollectionRun;
 use App\Models\Device;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class BackupReconciler
 {
+    /** Fingerprint of the last pass that examined the history of every enabled device. */
+    private const HISTORY_SCAN_KEY = 'netkeep:backup-reconciler:history-scan';
+
+    private const HISTORY_SCAN_TTL_SECONDS = 3600;
+
+    public function __construct(private readonly GitProcessFactory $git) {}
+
     /**
      * @return array{created:int,failed:int,recovered:int}
      */
@@ -24,6 +32,10 @@ class BackupReconciler
         $created = 0;
         $failed = 0;
         $recovered = 0;
+        // Skip per-device history reads while neither the repository nor the device set changed.
+        $scan = $this->historyFingerprint();
+        $historyCurrent = $scan !== null && Cache::get(self::HISTORY_SCAN_KEY) === $scan;
+        $historyComplete = true;
         $nodes = collect($oxidized->nodes())->keyBy(function (mixed $node): string {
             return is_array($node) ? (string) ($node['name'] ?? '') : '';
         });
@@ -31,7 +43,7 @@ class BackupReconciler
         Device::query()
             ->where('enabled', true)
             ->with('group:id,name')
-            ->chunkById(250, function ($devices) use ($history, $nodes, &$created, &$failed, &$recovered): void {
+            ->chunkById(250, function ($devices) use ($history, $nodes, $historyCurrent, &$historyComplete, &$created, &$failed, &$recovered): void {
                 foreach ($devices as $device) {
                     $node = $nodes->get($device->uuid);
                     $nodeStatus = is_array($node)
@@ -76,9 +88,15 @@ class BackupReconciler
                         continue;
                     }
 
+                    if ($historyCurrent && ! $running) {
+                        continue;
+                    }
+
                     try {
                         $latest = $history->versions($device, 1)[0] ?? null;
                     } catch (GitRepositoryUnavailable) {
+                        $historyComplete = false;
+
                         continue;
                     }
 
@@ -99,6 +117,10 @@ class BackupReconciler
                     }
                 }
             });
+
+        if ($scan !== null && $historyComplete && ! $historyCurrent) {
+            Cache::put(self::HISTORY_SCAN_KEY, $scan, self::HISTORY_SCAN_TTL_SECONDS);
+        }
 
         CollectionRun::query()
             ->where('status', CollectionRunStatus::Running)
@@ -243,6 +265,33 @@ class BackupReconciler
 
             return true;
         });
+    }
+
+    /**
+     * The HEAD is read before the pass, so a commit made during the pass forces another full pass.
+     */
+    private function historyFingerprint(): ?string
+    {
+        $repository = rtrim((string) config('netkeep.oxidized.git_path'), '/');
+        if (! is_dir($repository.'/.git')) {
+            return null;
+        }
+
+        try {
+            $process = $this->git->make($repository, ['rev-parse', '--verify', '--quiet', 'HEAD']);
+            $process->setTimeout(15);
+            $process->run();
+        } catch (\Throwable) {
+            return null;
+        }
+        $head = trim($process->getOutput());
+        if (! $process->isSuccessful() || preg_match('/^[a-f0-9]{40,64}$/', $head) !== 1) {
+            return null;
+        }
+
+        $devices = Device::query()->where('enabled', true)->orderBy('id')->pluck('id')->implode(',');
+
+        return hash('sha256', $head."\n".$devices);
     }
 
     private function notifyChange(Device $device, string $hash): void

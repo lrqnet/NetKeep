@@ -104,7 +104,7 @@ export default function Welcome({ installed }: { installed: boolean }) {
                                 {[
                                     'Docker Compose',
                                     'PostgreSQL',
-                                    'Oxidized 0.38.1',
+                                    'Oxidized 1.0.0',
                                     'PT · EN · ES',
                                 ].map((item) => (
                                     <span

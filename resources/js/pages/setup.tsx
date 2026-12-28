@@ -8,6 +8,11 @@ import {
     Timer,
 } from 'lucide-react';
 import { useState } from 'react';
+import {
+    RiskCard,
+    intervalRisk,
+    timeoutRisk,
+} from '@/components/collection-risk';
 import AppLogoIcon from '@/components/app-logo-icon';
 import InputError from '@/components/input-error';
 import { LanguageSelector } from '@/components/language-selector';
@@ -42,10 +47,6 @@ export default function Setup({ organization, timezones }: Props) {
     const [timeout, setTimeoutValue] = useState(
         organization?.settings?.default_timeout ?? 20,
     );
-    const intervalRisk =
-        interval < 900 ? 'critical' : interval < 3600 ? 'warning' : 'normal';
-    const timeoutRisk =
-        timeout > 180 ? 'critical' : timeout > 60 ? 'warning' : 'normal';
 
     return (
         <>
@@ -105,17 +106,15 @@ export default function Setup({ organization, timezones }: Props) {
                                             )}
                                         </p>
                                         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                                            <SetupRisk
+                                            <RiskCard
                                                 label={t(
                                                     'setup.collection_interval',
                                                 )}
-                                                level={intervalRisk}
-                                                t={t}
+                                                level={intervalRisk(interval)}
                                             />
-                                            <SetupRisk
+                                            <RiskCard
                                                 label={t('setup.timeout')}
-                                                level={timeoutRisk}
-                                                t={t}
+                                                level={timeoutRisk(timeout)}
                                             />
                                         </div>
                                     </div>
@@ -315,32 +314,5 @@ export default function Setup({ organization, timezones }: Props) {
                 </div>
             </main>
         </>
-    );
-}
-
-function SetupRisk({
-    label,
-    level,
-    t,
-}: {
-    label: string;
-    level: 'normal' | 'warning' | 'critical';
-    t: ReturnType<typeof useI18n>['t'];
-}) {
-    const styles = {
-        normal: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-        warning:
-            'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-        critical:
-            'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
-    };
-
-    return (
-        <div className={`rounded-lg border p-3 ${styles[level]}`}>
-            <p className="text-xs">{label}</p>
-            <p className="mt-1 font-semibold">
-                {t(`risk.${level}` as Parameters<typeof t>[0])}
-            </p>
-        </div>
     );
 }

@@ -2,8 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\AtomicFile;
 use Illuminate\Support\Facades\File;
-use RuntimeException;
 use Symfony\Component\Process\Process;
 
 class CaddyTlsConfigService
@@ -28,12 +28,12 @@ class CaddyTlsConfigService
         File::ensureDirectoryExists(dirname($target), 0700, true);
 
         try {
-            $this->atomicWrite($target, $content);
-            $this->atomicWrite($globalTarget, $globalContent);
+            AtomicFile::write($target, $content, 'caddy_dynamic_config_write_failed');
+            AtomicFile::write($globalTarget, $globalContent, 'caddy_dynamic_config_write_failed');
             $this->caddy('validate');
         } catch (\Throwable $exception) {
-            $this->atomicWrite($target, $previous);
-            $this->atomicWrite($globalTarget, $previousGlobal);
+            AtomicFile::write($target, $previous, 'caddy_dynamic_config_write_failed');
+            AtomicFile::write($globalTarget, $previousGlobal, 'caddy_dynamic_config_write_failed');
             throw $exception;
         }
 
@@ -131,18 +131,5 @@ class CaddyTlsConfigService
         $host = $canonicalUrl ? (string) parse_url($canonicalUrl, PHP_URL_HOST) : '';
 
         return strtolower(trim($host, '[]'));
-    }
-
-    private function atomicWrite(string $target, string $content): void
-    {
-        $temporary = $target.'.'.bin2hex(random_bytes(8)).'.partial';
-        if (File::put($temporary, $content, true) === false) {
-            throw new RuntimeException('caddy_dynamic_config_write_failed');
-        }
-        chmod($temporary, 0640);
-        if (! rename($temporary, $target)) {
-            File::delete($temporary);
-            throw new RuntimeException('caddy_dynamic_config_write_failed');
-        }
     }
 }

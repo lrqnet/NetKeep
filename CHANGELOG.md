@@ -3,6 +3,58 @@
 Todas as mudanças relevantes serão registradas aqui. O projeto segue
 [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-28
+
+### Idiomas
+
+- Interface em francês. A opção **Français** aparece no seletor de idioma, no cadastro de usuários e no idioma padrão do sistema. Mensagens do servidor, validação, e-mails de senha e cabeçalhos de CSV também foram traduzidos, e a importação de CSV aceita cabeçalhos em francês.
+
+### Segurança
+
+- Dependências PHP atualizadas, incluindo Laravel 13.49, Fortify 1.45, Symfony 8.2.2, Guzzle 8.9.1 e passkeys 0.3.1. O `composer audit` passou de 43 alertas em 14 pacotes para nenhum.
+- A opção "Lembrar de mim" passa a durar 30 dias, em vez dos 400 dias padrão do framework. Na atualização, as sessões lembradas existentes expiram, e quem usava a opção entra novamente uma vez.
+- O login também é limitado por endereço IP (30 tentativas por minuto) e por conta (50 por hora), além do par conta e IP. A autenticação por chave de acesso continua disponível.
+- O domínio canônico em HTTPS envia `Strict-Transport-Security` por 180 dias. Endereços IP e outros hosts não recebem o cabeçalho, e os subdomínios não são incluídos.
+- A alteração do e-mail de uma conta encerra as sessões dessa conta. Na edição da própria conta, a sessão atual continua aberta.
+- Senhas com hash antigo são atualizadas para o algoritmo e o custo atuais no próximo login.
+- As rotas de arquivos privados do disco local ficam desativadas, porque o NetKeep não emite URLs assinadas de armazenamento.
+- A autenticação em dois fatores continua opcional.
+
+### Plataforma
+
+- Atualização do motor para o Oxidized 1.0.0 (imagem `1.0.0-r1`), com oxidized-web 0.19.0. O adaptador do NetKeep passa a identificar os nós por grupo e nome, como o motor. Os modelos SR Linux e Sofinet entram no catálogo.
+- O Oxidized 1.0.0 removeu o modelo `supermicro`. Equipamentos existentes com esse modelo continuam usando o EdgeCOS, como na 0.38.1, sem nova aprovação.
+- A suíte do motor inclui os testes de nós, worker, codificação e refinamentos da 1.0.0: 247 testes e 1.148 asserções.
+
+### Correções
+
+- Os modelos guiados geravam Ruby inválido por causa de um retorno de carro literal e não passavam na validação de publicação. A migração regenera os modelos guiados a partir das definições salvas. Os publicados são regravados no motor sem alterar a aprovação dos equipamentos.
+- Prompts, comentários e filtros não ASCII dos modelos guiados usam literais binários, exigidos pelo Oxidized 1.0.0. A validação de Ruby lê os modelos em UTF-8, como o motor.
+- Uma falha inesperada ao agendar um equipamento interrompia o agendamento dos demais. A falha é registrada e os outros equipamentos continuam. O período de espera entre coletas não gera registro.
+- Ações que pedem senha recente, como coleta forçada, restauração e modelos personalizados, voltam à página de origem depois da confirmação. Requisições JSON recebem `423`.
+- A URL canônica é lida uma vez por requisição e atualizada quando a organização muda.
+- A conciliação de backups falhava enquanto o Oxidized reiniciava, por exemplo após uma restauração ou atualização, e registrava erro no agendador. Agora ela aguarda a execução do minuto seguinte. A verificação do log do agendador no laboratório de ponta a ponta não detectava essas falhas e foi corrigida.
+
+### Código
+
+- Remoção de código sem uso: verificação de e-mail, que nunca foi ativada, rotas geradas pelo Wayfinder (substituídas por URLs diretas), cerca de 20 componentes e layouts, pacotes Radix sem uso, o cálculo de risco duplicado no servidor e textos de tradução órfãos.
+- Componentes compartilhados para campos de formulário, seletores, campos de cadastro e edição de equipamentos, paginação, indicadores de risco, campos de criptografia e acompanhamento de atualizações, além de utilitários para gravação atômica de arquivos, consultas PDO de valor único, confirmação de senha recente e validação de URLs de releases.
+- O filtro de origem do histórico de coletas não oferece mais "teste de modelo", que nenhuma versão atual cria. Execuções antigas desse tipo continuam visíveis e filtráveis pela API.
+
+### Desempenho
+
+- O agendador não consulta mais o cache a cada 100 ms. Os comandos de atualização, inventário, espelho Git e atualização automática só iniciam um processo quando há trabalho. Em ensaio de 3 minutos sem atividade, a CPU do agendador caiu 63% e as transações do PostgreSQL caíram de 10.270 para 242.
+- A conciliação de backups não lê o histórico Git de cada equipamento enquanto o HEAD e o conjunto de equipamentos ativos não mudam. Uma verificação completa é feita pelo menos a cada hora.
+- Índice em `backup_runs (device_id, git_commit)`, resumo de atualização do proprietário calculado só quando enviado, workers sem leitura dos sinais de pausa e reinício e reciclagem dos workers a cada hora.
+- Limpeza diária das entradas expiradas do cache e dos jobs com falha há mais de 30 dias.
+- As verificações de saúde dos motores usam `curl` em vez de Ruby. Cada verificação passou de 51 para 7 ms de CPU, e a pilha completa sem atividade gastou 24% menos CPU.
+
+### Compatibilidade
+
+- Modelos personalizados em Ruby bruto com texto não ASCII em expressões regulares ou concatenações precisam de literais binários, por exemplo `"é".b`. Revise-os antes de atualizar.
+- Os modelos guiados regenerados com literais binários não funcionam no motor 0.38.1 se a saída tiver texto não ASCII. Depois de um retorno manual à 1.1.0, publique-os novamente.
+- A 1.1.0 não reconhece o francês. Antes de um retorno manual, troque para outro idioma os usuários e a organização que usam francês. Caso contrário, eles verão a interface em inglês.
+
 ## [1.1.0] - 2026-12-13
 
 ### Adições

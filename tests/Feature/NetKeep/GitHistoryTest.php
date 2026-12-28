@@ -13,13 +13,16 @@ use App\Models\Device;
 use App\Models\DeviceGroup;
 use App\Models\InventorySource;
 use App\Models\User;
+use App\Services\BackupReconciler;
 use App\Services\CollectionRunEventService;
 use App\Services\CollectionTraceCrypto;
 use App\Services\GitHistory;
 use App\Services\InventorySynchronizer;
+use App\Services\OxidizedClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Inertia\Testing\AssertableInertia;
+use Mockery;
 use Symfony\Component\Process\Process;
 use Tests\TestCase;
 
@@ -146,6 +149,38 @@ class GitHistoryTest extends TestCase
             $this->assertSame('git_repository_unavailable', $exception->getMessage());
             $this->assertStringNotContainsString($repository, $exception->getMessage());
         }
+    }
+
+    public function test_reconciler_reads_device_history_again_only_after_the_repository_or_device_set_changes(): void
+    {
+        $repository = $this->fixtureDirectory();
+        File::ensureDirectoryExists($repository.'/default');
+        config(['netkeep.oxidized.git_path' => $repository]);
+        $this->git($repository, ['init', '--initial-branch=main']);
+        $this->git($repository, ['config', 'user.name', 'NetKeep Test']);
+        $this->git($repository, ['config', 'user.email', 'test@example.com']);
+        $device = Device::query()->create(['name' => 'router-04', 'ip_address' => '192.0.2.40', 'oxidized_model' => 'ios', 'enabled' => true]);
+        File::put($repository.'/default/'.$device->uuid, "hostname router-04\n");
+        $this->git($repository, ['add', '.']);
+        $this->git($repository, ['commit', '-m', 'first backup']);
+        $oxidized = Mockery::mock(OxidizedClient::class);
+        $oxidized->shouldReceive('nodes')->andReturn([]);
+        $reconciler = app(BackupReconciler::class);
+
+        $this->assertSame(1, $reconciler->reconcile(app(GitHistory::class), $oxidized)['created']);
+        $unchanged = Mockery::mock(GitHistory::class);
+        $unchanged->shouldReceive('versions')->never();
+        $this->assertSame(0, $reconciler->reconcile($unchanged, $oxidized)['created']);
+
+        File::put($repository.'/default/'.$device->uuid, "hostname router-04\nversion 2\n");
+        $this->git($repository, ['commit', '-am', 'second backup']);
+        $this->assertSame(1, $reconciler->reconcile(app(GitHistory::class), $oxidized)['created']);
+        $this->assertSame(2, BackupRun::query()->where('device_id', $device->id)->count());
+
+        Device::query()->create(['name' => 'router-05', 'ip_address' => '192.0.2.41', 'oxidized_model' => 'ios', 'enabled' => true]);
+        $added = Mockery::mock(GitHistory::class);
+        $added->shouldReceive('versions')->twice()->andReturn([]);
+        $this->assertSame(0, $reconciler->reconcile($added, $oxidized)['created']);
     }
 
     public function test_collection_tab_can_be_opened_directly(): void

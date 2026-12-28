@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { store } from '@/routes/register';
 import { useI18n } from '@/i18n';
 import {
     limitInputLength,
@@ -28,7 +27,8 @@ export default function Register({ inputLimits, passwordRules }: Props) {
         <>
             <Head title={t('auth.create_owner_head')} />
             <Form
-                {...store.form()}
+                action="/register"
+                method="post"
                 resetOnSuccess={['password', 'password_confirmation']}
                 disableWhileProcessing
                 className="flex flex-col gap-6"

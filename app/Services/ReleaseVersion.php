@@ -22,4 +22,11 @@ final class ReleaseVersion
     {
         return (int) explode('.', self::normalize($version) ?? '0.0.0')[0];
     }
+
+    /** Release assets are accepted only from the official GitHub releases of NetKeep. */
+    public static function trustedAssetUrl(mixed $url): bool
+    {
+        return is_string($url)
+            && preg_match('#^https://github\.com/lrqnet/NetKeep/releases/download/v\d+\.\d+\.\d+/[A-Za-z0-9._-]+$#', $url) === 1;
+    }
 }

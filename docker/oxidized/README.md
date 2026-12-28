@@ -1,4 +1,4 @@
-# NetKeep Oxidized 0.38.1
+# NetKeep Oxidized 1.0.0
 
 The runtime uses unmodified models and HTTP input from the official image
 pinned in `Dockerfile.oxidized`. The NetKeep image revision in `version.txt`
@@ -6,9 +6,11 @@ also covers the reporter and sandbox controller. The release workflow checks
 the Compose references against this file before publishing.
 
 `upstream.json` records the upstream gem checksum, the expected engine and
-web versions, and SHA-256 values for the production files covered by the
-previous backports and the new ITMGOS model. The build verifies the
-installed files offline. A version mismatch fails the build instead of
+web versions, and SHA-256 values for the core files the NetKeep adapter
+patches (node list, node, worker, hooks, HTTP source, Git output, SSH and
+Telnet input) and the models covered by earlier backports. The build verifies
+the installed files offline. They match the `1.0.0` tag of the upstream
+repository. A version mismatch fails the build instead of
 overwriting the upstream code. The FTD dependency rubyzip 3.7.1 is verified
 before installation. The base image also includes the Debian copy of
 rubyzip 2.3.2. The regression runner checks the active gem after loading the
@@ -16,12 +18,13 @@ models and fails unless Ruby selected 3.7.1.
 
 ## Regression tests
 
-The model-tests target runs a subset of the upstream 0.38.1 model and HTTP
-tests. Fixtures match that tag. Coverage instrumentation is excluded from
+The model-tests target runs a subset of the upstream 1.0.0 tests: models,
+HTTP input, node list, worker, binary encoding and configuration-block
+refinements. Fixtures match that tag. Coverage instrumentation is excluded from
 the test helper. The final runtime does not include the test suite.
 
 `spec/web_contract_spec.rb` uses Rack requests against oxidized-web 0.19.0
-and the Oxidized 0.38.1 node list, worker and hook environment builder.
+and the Oxidized 1.0.0 node list, worker and hook environment builder.
 The source, job result and output are synthetic. No listener, device
 connection or reporter process is needed.
 
@@ -61,6 +64,24 @@ docker run --rm --network none --read-only --cap-drop ALL \
   -i PATH=/usr/local/bin:/usr/bin:/bin HOME=/tmp timeout 240 ruby /tests/run.rb
 ```
 
+## Oxidized 1.0.0 compatibility
+
+- Device output is binary (ASCII-8BIT). Guided models emit binary literals for
+  non-ASCII prompts, comments and filters. Raw custom models need the same
+  treatment, for example `"é".b`.
+- Upstream removed the `supermicro` model. The adapter maps it to `edgecos`
+  in both engines, as the 0.38.1 shim did. A local model named
+  `supermicro.rb` still takes precedence.
+- The node list matches nodes by group and name. NetKeep names nodes with the
+  device UUID, and the adapter keys pending work by group and name too. A
+  group change drops a pending request.
+- A failed source reload keeps the current node list instead of stopping the
+  engine. With `interval: 0`, the engine collects only nodes that NetKeep
+  requests explicitly.
+- oxidized-web 0.19.0 still receives the node list through the legacy path,
+  deprecated upstream until June 2027. Replace it with
+  `Oxidized::Extensions::API` before that removal.
+
 ## NetKeep transport scope
 
 Automatic collection uses SSH or explicitly enabled Telnet. VSOL uses SSH.
@@ -69,12 +90,12 @@ and sandbox node feeds, including previously approved devices. The block also
 applies when unreviewed drivers are enabled. Refresh the engine node list
 after an upgrade to discard any previously cached records.
 
-The upstream [FTD exporter](https://github.com/ytti/oxidized/blob/0.38.1/lib/oxidized/model/ftd.rb)
+The upstream [FTD exporter](https://github.com/ytti/oxidized/blob/1.0.0/lib/oxidized/model/ftd.rb)
 deletes an existing export on the equipment before starting. It asks for an
 unencrypted export, downloads it, then deletes the file. Its default filename
-is `oxidized.zip`. The [PAN-OS API model](https://github.com/ytti/oxidized/blob/0.38.1/lib/oxidized/model/panos_api.rb)
+is `oxidized.zip`. The [PAN-OS API model](https://github.com/ytti/oxidized/blob/1.0.0/lib/oxidized/model/panos_api.rb)
 places credentials and API keys in query strings. The
-[HTTP input](https://github.com/ytti/oxidized/blob/0.38.1/lib/oxidized/input/http.rb)
+[HTTP input](https://github.com/ytti/oxidized/blob/1.0.0/lib/oxidized/input/http.rb)
 can log those URIs during debugging. Neither model receives lab credentials.
 
 ## Isolated PAN-OS lab check

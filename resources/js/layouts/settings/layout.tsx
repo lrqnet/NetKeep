@@ -6,25 +6,22 @@ import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
 import { cn, toUrl } from '@/lib/utils';
 import { isTranslationKey, useI18n } from '@/i18n';
-import { edit as editAppearance } from '@/routes/appearance';
-import { edit } from '@/routes/profile';
-import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
 
 const sidebarNavItems: NavItem[] = [
     {
         title: 'settings.profile',
-        href: edit(),
+        href: '/settings/profile',
         icon: null,
     },
     {
         title: 'settings.security',
-        href: editSecurity(),
+        href: '/settings/security',
         icon: null,
     },
     {
         title: 'settings.appearance',
-        href: editAppearance(),
+        href: '/settings/appearance',
         icon: null,
     },
 ];

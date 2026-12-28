@@ -1,10 +1,10 @@
 import { Form, Head, router } from '@inertiajs/react';
 import { KeyRound, Plus, ShieldCheck, Trash2 } from 'lucide-react';
+import { FormField } from '@/components/admin-form';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/i18n';
@@ -154,7 +154,7 @@ export default function CredentialsIndex({
                             >
                                 {({ processing, errors }) => (
                                     <>
-                                        <Field
+                                        <FormField
                                             label={t(
                                                 'credentials.profile_name',
                                             )}
@@ -165,20 +165,20 @@ export default function CredentialsIndex({
                                             error={errors.name}
                                             required
                                         />
-                                        <Field
+                                        <FormField
                                             label={t('credentials.username')}
                                             name="username"
                                             autoComplete="off"
                                             error={errors.username}
                                         />
-                                        <Field
+                                        <FormField
                                             label={t('auth.password')}
                                             name="password"
                                             type="password"
                                             autoComplete="new-password"
                                             error={errors.password}
                                         />
-                                        <Field
+                                        <FormField
                                             label="Enable secret"
                                             name="enable_secret"
                                             type="password"
@@ -205,7 +205,7 @@ export default function CredentialsIndex({
                                                 </p>
                                             )}
                                         </div>
-                                        <Field
+                                        <FormField
                                             label={t(
                                                 'credentials.key_passphrase',
                                             )}
@@ -235,22 +235,5 @@ export default function CredentialsIndex({
                 </div>
             </div>
         </>
-    );
-}
-
-function Field({
-    label,
-    error,
-    ...props
-}: React.ComponentProps<typeof Input> & {
-    label: string;
-    error?: string;
-}) {
-    return (
-        <div className="space-y-1.5">
-            <Label htmlFor={props.name}>{label}</Label>
-            <Input id={props.name} {...props} />
-            {error && <p className="text-xs text-destructive">{error}</p>}
-        </div>
     );
 }

@@ -144,7 +144,7 @@ class AuthenticationTest extends TestCase
     {
         $user = User::factory()->create();
 
-        RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
+        RateLimiter::increment(md5('login'.implode('|', ['pair', $user->email, '127.0.0.1'])), amount: 5);
 
         $response = $this->post(route('login.store'), [
             'email' => $user->email,
@@ -152,5 +152,27 @@ class AuthenticationTest extends TestCase
         ]);
 
         $response->assertTooManyRequests();
+    }
+
+    public function test_one_address_cannot_try_many_accounts()
+    {
+        RateLimiter::increment(md5('login'.'address|127.0.0.1'), amount: 30);
+
+        $this->post(route('login.store'), [
+            'email' => 'another-account@example.com',
+            'password' => 'wrong-password',
+        ])->assertTooManyRequests();
+    }
+
+    public function test_one_account_cannot_be_guessed_from_many_addresses()
+    {
+        $user = User::factory()->create();
+        RateLimiter::increment(md5('login'.'account|'.hash('sha256', $user->email)), amount: 50);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.40'])
+            ->post(route('login.store'), [
+                'email' => $user->email,
+                'password' => 'wrong-password',
+            ])->assertTooManyRequests();
     }
 }

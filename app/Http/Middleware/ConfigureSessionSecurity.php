@@ -14,7 +14,10 @@ class ConfigureSessionSecurity
 {
     public function handle(Request $request, Closure $next): Response
     {
-        $canonical = app(CanonicalUrlService::class)->url();
+        // First middleware of every request: never reuse a URL resolved for an earlier request.
+        $canonicalUrls = app(CanonicalUrlService::class);
+        $canonicalUrls->forget();
+        $canonical = $canonicalUrls->url();
         $isIpHost = CanonicalUrlService::isIpHost($request->getHost());
         $unsafeRecovery = $isIpHost
             && ! $request->isSecure()

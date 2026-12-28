@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Support\PdoValue;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\File;
 use PDO;
@@ -99,12 +100,7 @@ class InitializeDatabaseCommand extends Command
 
     private function queryValue(PDO $pdo, string $sql): mixed
     {
-        $statement = $pdo->query($sql);
-        if ($statement === false) {
-            throw new PDOException('database_query_failed');
-        }
-
-        return $statement->fetchColumn();
+        return PdoValue::first($pdo, $sql, new PDOException('database_query_failed'));
     }
 
     private function transferPublicRelations(PDO $pdo): void

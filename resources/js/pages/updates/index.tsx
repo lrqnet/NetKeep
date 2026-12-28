@@ -33,6 +33,7 @@ import { useUpdateOperationElapsed } from '@/hooks/use-update-operation-elapsed'
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
 import PasswordInput from '@/components/password-input';
+import { usePolledUpdateOperation } from '@/hooks/use-polled-update-operation';
 import { activeUpdateStatuses } from '@/types/updates';
 import type { UpdateOperation, UpdateOperationStatus } from '@/types/updates';
 
@@ -93,15 +94,11 @@ export default function UpdatesIndex({
 }) {
     const { t, formatDateTime } = useI18n();
     const [dialogOpen, setDialogOpen] = useState(false);
-    const [polledOperation, setPolledOperation] =
-        useState<UpdateOperation | null>(null);
-    const [reconnecting, setReconnecting] = useState(false);
-    const currentOperation =
-        polledOperation?.uuid === operation?.uuid ? polledOperation : operation;
+    const { operation: currentOperation, reconnecting } =
+        usePolledUpdateOperation(operation, 2500);
     const active =
         currentOperation !== null &&
         activeUpdateStatuses.includes(currentOperation.status);
-    const operationUuid = currentOperation?.uuid;
 
     useEffect(() => {
         if (release.status !== 'checking') {
@@ -116,49 +113,6 @@ export default function UpdatesIndex({
 
         return () => window.clearInterval(interval);
     }, [release.status]);
-
-    useEffect(() => {
-        if (!active || !operationUuid) {
-            return;
-        }
-
-        let cancelled = false;
-        const poll = async () => {
-            try {
-                const response = await fetch(
-                    `/updates/operations/${operationUuid}`,
-                    {
-                        credentials: 'same-origin',
-                        headers: { Accept: 'application/json' },
-                    },
-                );
-
-                if (!response.ok) {
-                    throw new Error('operation_unavailable');
-                }
-
-                const next = (await response.json()) as UpdateOperation;
-
-                if (cancelled) {
-                    return;
-                }
-
-                setReconnecting(false);
-                setPolledOperation(next);
-            } catch {
-                if (!cancelled) {
-                    setReconnecting(true);
-                }
-            }
-        };
-        const interval = window.setInterval(() => void poll(), 2500);
-        void poll();
-
-        return () => {
-            cancelled = true;
-            window.clearInterval(interval);
-        };
-    }, [active, operationUuid]);
 
     const state = useMemo(() => {
         if (reconnecting && active) {

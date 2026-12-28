@@ -13,13 +13,19 @@ import {
     Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import {
+    DeviceAssignmentFields,
+    SuggestedField,
+    TransportSelect,
+} from '@/components/device-fields';
+import { Pager } from '@/components/pager';
+import { FormField } from '@/components/admin-form';
 import { coverageFilters } from '@/components/collection-coverage';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import {
     Dialog,
@@ -544,60 +550,10 @@ export default function DevicesIndex({
                                     </table>
                                 </div>
                             )}
-                            {devices.last_page > 1 && (
-                                <div className="flex items-center justify-between border-t px-5 py-4 text-sm">
-                                    <span className="text-muted-foreground">
-                                        {t('common.page_of', {
-                                            current: devices.current_page,
-                                            total: devices.last_page,
-                                        })}
-                                    </span>
-                                    <div className="flex gap-2">
-                                        {devices.prev_page_url ? (
-                                            <Button
-                                                asChild
-                                                variant="outline"
-                                                size="sm"
-                                            >
-                                                <Link
-                                                    href={devices.prev_page_url}
-                                                >
-                                                    {t('common.previous')}
-                                                </Link>
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                disabled
-                                            >
-                                                {t('common.previous')}
-                                            </Button>
-                                        )}
-                                        {devices.next_page_url ? (
-                                            <Button
-                                                asChild
-                                                variant="outline"
-                                                size="sm"
-                                            >
-                                                <Link
-                                                    href={devices.next_page_url}
-                                                >
-                                                    {t('common.next')}
-                                                </Link>
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                disabled
-                                            >
-                                                {t('common.next')}
-                                            </Button>
-                                        )}
-                                    </div>
-                                </div>
-                            )}
+                            <Pager
+                                page={devices}
+                                className="border-t px-5 py-4"
+                            />
                         </CardContent>
                     </Card>
 
@@ -619,13 +575,13 @@ export default function DevicesIndex({
                                 >
                                     {({ processing, errors }) => (
                                         <>
-                                            <Field
+                                            <FormField
                                                 label={t('common.name')}
                                                 name="name"
                                                 required
                                                 error={errors.name}
                                             />
-                                            <Field
+                                            <FormField
                                                 label={t('devices.ip_address')}
                                                 name="ip_address"
                                                 placeholder="192.0.2.10"
@@ -633,7 +589,7 @@ export default function DevicesIndex({
                                                 error={errors.ip_address}
                                             />
                                             <div className="grid grid-cols-2 gap-3">
-                                                <Field
+                                                <FormField
                                                     label={t('devices.port')}
                                                     name="port"
                                                     type="number"
@@ -641,131 +597,70 @@ export default function DevicesIndex({
                                                     required
                                                     error={errors.port}
                                                 />
-                                                <Select
-                                                    label={t(
-                                                        'devices.transport',
-                                                    )}
-                                                    name="transport"
-                                                    options={[
-                                                        {
-                                                            id: 'ssh',
-                                                            name: 'SSH',
-                                                        },
-                                                        ...(options.telnetEnabled
-                                                            ? [
-                                                                  {
-                                                                      id: 'telnet',
-                                                                      name: 'Telnet',
-                                                                  },
-                                                              ]
-                                                            : []),
-                                                    ]}
+                                                <TransportSelect
+                                                    telnetEnabled={
+                                                        options.telnetEnabled
+                                                    }
                                                 />
                                             </div>
-                                            <Field
+                                            <SuggestedField
                                                 label={t(
                                                     'devices.oxidized_driver',
                                                 )}
                                                 name="oxidized_model"
                                                 placeholder="ios, junos, routeros..."
-                                                list="oxidized-model-options"
                                                 required
                                                 error={errors.oxidized_model}
-                                            />
-                                            <datalist id="oxidized-model-options">
-                                                {options.oxidizedModels.map(
-                                                    (model) => (
-                                                        <option
-                                                            key={model}
-                                                            value={model}
-                                                        />
-                                                    ),
+                                                suggestions={options.oxidizedModels.map(
+                                                    (value) => ({ value }),
                                                 )}
-                                            </datalist>
+                                            />
                                             <p className="-mt-2 text-xs text-muted-foreground">
                                                 {t('devices.oxidized_catalog', {
                                                     version:
                                                         options.oxidizedVersion,
                                                 })}
                                             </p>
-                                            <Field
+                                            <SuggestedField
                                                 label={t(
                                                     'devices.manufacturer',
                                                 )}
                                                 name="manufacturer"
-                                                list="manufacturer-options"
-                                            />
-                                            <datalist id="manufacturer-options">
-                                                {options.manufacturers.map(
-                                                    (manufacturer) => (
-                                                        <option
-                                                            key={
-                                                                manufacturer.id
-                                                            }
-                                                            value={
-                                                                manufacturer.name
-                                                            }
-                                                        />
-                                                    ),
+                                                suggestions={options.manufacturers.map(
+                                                    (item) => ({
+                                                        value: item.name,
+                                                    }),
                                                 )}
-                                            </datalist>
-                                            <Field
+                                            />
+                                            <SuggestedField
                                                 label={t(
                                                     'devices.hardware_model',
                                                 )}
                                                 name="hardware_model"
-                                                list="hardware-model-options"
-                                            />
-                                            <datalist id="hardware-model-options">
-                                                {options.hardwareModels.map(
-                                                    (model) => (
-                                                        <option
-                                                            key={model.id}
-                                                            value={model.name}
-                                                        >
-                                                            {
-                                                                model
-                                                                    .manufacturer
-                                                                    ?.name
-                                                            }
-                                                        </option>
-                                                    ),
+                                                suggestions={options.hardwareModels.map(
+                                                    (model) => ({
+                                                        value: model.name,
+                                                        label: model
+                                                            .manufacturer?.name,
+                                                    }),
                                                 )}
-                                            </datalist>
-                                            <Select
-                                                label={t('devices.credential')}
-                                                name="credential_profile_id"
-                                                options={options.credentials}
-                                                empty={t('devices.no_profile')}
                                             />
-                                            <div className="grid grid-cols-2 gap-3">
-                                                <Select
-                                                    label={t('devices.group')}
-                                                    name="device_group_id"
-                                                    options={options.groups}
-                                                    empty="default"
-                                                />
-                                                <Select
-                                                    label={t('devices.site')}
-                                                    name="site_id"
-                                                    options={options.sites}
-                                                    empty={t('devices.no_site')}
-                                                />
-                                            </div>
-                                            <Field
+                                            <DeviceAssignmentFields
+                                                options={options}
+                                                credentialLabel={t(
+                                                    'devices.credential',
+                                                )}
+                                            />
+                                            <SuggestedField
                                                 label={t('devices.tags')}
                                                 name="tags[]"
-                                                list="tag-options"
                                                 placeholder="core"
+                                                suggestions={options.tags.map(
+                                                    (tag) => ({
+                                                        value: tag.name,
+                                                    }),
+                                                )}
                                             />
-                                            <datalist id="tag-options">
-                                                {options.tags.map((tag) => (
-                                                    <option
-                                                        key={tag.id}
-                                                        value={tag.name}
-                                                    />
-                                                ))}
-                                            </datalist>
                                             <input
                                                 type="hidden"
                                                 name="backup_interval"
@@ -914,52 +809,5 @@ export default function DevicesIndex({
                 </DialogContent>
             </Dialog>
         </>
-    );
-}
-
-function Field({
-    label,
-    error,
-    ...props
-}: React.ComponentProps<typeof Input> & {
-    label: string;
-    error?: string;
-}) {
-    return (
-        <div className="space-y-1.5">
-            <Label htmlFor={props.name}>{label}</Label>
-            <Input id={props.name} {...props} />
-            {error && <p className="text-xs text-destructive">{error}</p>}
-        </div>
-    );
-}
-
-function Select({
-    label,
-    name,
-    options,
-    empty,
-}: {
-    label: string;
-    name: string;
-    options: Array<{ id: number | string; name: string }>;
-    empty?: string;
-}) {
-    return (
-        <div className="space-y-1.5">
-            <Label htmlFor={name}>{label}</Label>
-            <select
-                id={name}
-                name={name}
-                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            >
-                {empty && <option value="">{empty}</option>}
-                {options.map((option) => (
-                    <option value={option.id} key={option.id}>
-                        {option.name}
-                    </option>
-                ))}
-            </select>
-        </div>
     );
 }

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
 use App\Services\InstallationClaimService;
+use App\Support\RecentPassword;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -111,11 +112,7 @@ class RestoreRequestController extends Controller
         if ($request->user()) {
             abort_unless($request->user()->role === UserRole::Owner, 403);
             abort_unless($request->isSecure(), 403);
-            abort_unless(
-                (int) $request->session()->get('auth.password_confirmed_at', 0)
-                    >= now()->subMinutes(5)->timestamp,
-                423,
-            );
+            RecentPassword::require($request);
 
             return;
         }

@@ -9,12 +9,18 @@ import {
     TriangleAlert,
 } from 'lucide-react';
 import { useState } from 'react';
+import { FormField, NativeSelect } from '@/components/admin-form';
+import {
+    RiskCard,
+    concurrencyRisk,
+    intervalRisk,
+    timeoutRisk,
+} from '@/components/collection-risk';
 import { CapacitySummary } from '@/components/collection-coverage';
 import type { CollectionCapacity } from '@/components/collection-coverage';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/i18n';
@@ -46,7 +52,7 @@ export default function SystemSettings({
     dangerousFeatures: Record<string, boolean>;
 }) {
     const { t } = useI18n();
-    const { auth } = usePage().props;
+    const { auth, availableLocales } = usePage().props;
     const [interval, setIntervalValue] = useState(
         organization.settings?.default_backup_interval ?? 3600,
     );
@@ -56,12 +62,6 @@ export default function SystemSettings({
     const [concurrency, setConcurrency] = useState(
         organization.settings?.collection_concurrency ?? 5,
     );
-    const intervalRisk =
-        interval < 900 ? 'critical' : interval < 3600 ? 'warning' : 'normal';
-    const timeoutRisk =
-        timeout > 180 ? 'critical' : timeout > 60 ? 'warning' : 'normal';
-    const concurrencyRisk =
-        concurrency > 10 ? 'critical' : concurrency > 5 ? 'warning' : 'normal';
 
     return (
         <>
@@ -82,20 +82,17 @@ export default function SystemSettings({
                     <CardContent className="space-y-3 text-sm leading-6">
                         <p>{t('system.collection_security_description')}</p>
                         <div className="grid gap-3 sm:grid-cols-3">
-                            <RiskItem
+                            <RiskCard
                                 label={t('system.default_interval')}
-                                level={intervalRisk}
-                                t={t}
+                                level={intervalRisk(interval)}
                             />
-                            <RiskItem
+                            <RiskCard
                                 label={t('system.default_timeout')}
-                                level={timeoutRisk}
-                                t={t}
+                                level={timeoutRisk(timeout)}
                             />
-                            <RiskItem
+                            <RiskCard
                                 label={t('system.collection_concurrency')}
-                                level={concurrencyRisk}
-                                t={t}
+                                level={concurrencyRisk(concurrency)}
                             />
                         </div>
                         <CapacitySummary
@@ -123,7 +120,7 @@ export default function SystemSettings({
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
-                                    <Field
+                                    <FormField
                                         label={t('common.name')}
                                         name="name"
                                         defaultValue={organization.name}
@@ -131,15 +128,16 @@ export default function SystemSettings({
                                         required
                                     />
                                     <div className="grid gap-4 sm:grid-cols-2">
-                                        <Select
+                                        <NativeSelect
                                             label={t('system.default_language')}
                                             name="locale"
                                             defaultValue={organization.locale}
-                                            options={[
-                                                ['pt_BR', 'Português'],
-                                                ['en', 'English'],
-                                                ['es', 'Español'],
-                                            ]}
+                                            options={availableLocales.map(
+                                                (locale): [string, string] => [
+                                                    locale.value,
+                                                    locale.label,
+                                                ],
+                                            )}
                                         />
                                         <div className="space-y-1.5">
                                             <Label htmlFor="timezone">
@@ -164,14 +162,14 @@ export default function SystemSettings({
                                             </select>
                                         </div>
                                     </div>
-                                    <Field
+                                    <FormField
                                         label={t('system.https_domain')}
                                         name="domain"
                                         defaultValue={organization.domain ?? ''}
                                         placeholder="netkeep.exemplo.com"
                                         error={errors.domain}
                                     />
-                                    <Field
+                                    <FormField
                                         label={t('system.canonical_url')}
                                         name="canonical_url"
                                         type="url"
@@ -185,7 +183,7 @@ export default function SystemSettings({
                                         <Globe2 className="mt-0.5 size-4 shrink-0" />
                                         {t('system.domain_hint')}
                                     </p>
-                                    <Field
+                                    <FormField
                                         label={t('system.new_logo')}
                                         name="logo"
                                         type="file"
@@ -217,7 +215,7 @@ export default function SystemSettings({
                                     </CardTitle>
                                 </CardHeader>
                                 <CardContent className="space-y-4">
-                                    <Field
+                                    <FormField
                                         label={t('system.default_interval')}
                                         name="default_backup_interval"
                                         type="number"
@@ -231,7 +229,7 @@ export default function SystemSettings({
                                         }
                                         required
                                     />
-                                    <Field
+                                    <FormField
                                         label={t('system.default_timeout')}
                                         name="default_timeout"
                                         type="number"
@@ -245,7 +243,7 @@ export default function SystemSettings({
                                         }
                                         required
                                     />
-                                    <Field
+                                    <FormField
                                         label={t(
                                             'system.collection_concurrency',
                                         )}
@@ -262,7 +260,7 @@ export default function SystemSettings({
                                         required
                                     />
                                     {concurrency > 10 && (
-                                        <Field
+                                        <FormField
                                             label={t(
                                                 'system.high_concurrency_confirmation',
                                             )}
@@ -274,7 +272,7 @@ export default function SystemSettings({
                                             }
                                         />
                                     )}
-                                    <Field
+                                    <FormField
                                         label={t('system.retention_days')}
                                         name="full_backup_retention_days"
                                         type="number"
@@ -391,81 +389,5 @@ export default function SystemSettings({
                 )}
             </div>
         </>
-    );
-}
-
-function RiskItem({
-    label,
-    level,
-    t,
-}: {
-    label: string;
-    level: string;
-    t: ReturnType<typeof useI18n>['t'];
-}) {
-    const styles = {
-        normal: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300',
-        warning:
-            'border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300',
-        critical:
-            'border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300',
-    } as const;
-
-    return (
-        <div
-            className={`rounded-lg border p-3 ${styles[level as keyof typeof styles]}`}
-        >
-            <p className="text-xs">{label}</p>
-            <p className="mt-1 font-semibold">
-                {t(`risk.${level}` as Parameters<typeof t>[0])}
-            </p>
-        </div>
-    );
-}
-
-function Field({
-    label,
-    error,
-    ...props
-}: React.ComponentProps<typeof Input> & {
-    label: string;
-    error?: string;
-}) {
-    return (
-        <div className="space-y-1.5">
-            <Label htmlFor={props.name}>{label}</Label>
-            <Input id={props.name} {...props} />
-            {error && <p className="text-xs text-destructive">{error}</p>}
-        </div>
-    );
-}
-
-function Select({
-    label,
-    name,
-    defaultValue,
-    options,
-}: {
-    label: string;
-    name: string;
-    defaultValue: string;
-    options: string[][];
-}) {
-    return (
-        <div className="space-y-1.5">
-            <Label htmlFor={name}>{label}</Label>
-            <select
-                id={name}
-                name={name}
-                defaultValue={defaultValue}
-                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            >
-                {options.map(([value, text]) => (
-                    <option key={value} value={value}>
-                        {text}
-                    </option>
-                ))}
-            </select>
-        </div>
     );
 }

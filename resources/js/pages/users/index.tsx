@@ -1,6 +1,7 @@
-import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { Form, Head, router, usePage } from '@inertiajs/react';
 import { Crown, Plus, Shield, UserRound, Users } from 'lucide-react';
-import { useId } from 'react';
+import { Pager } from '@/components/pager';
+import { FormField } from '@/components/admin-form';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,7 +22,7 @@ type User = {
     is_active: boolean;
     last_login_at: string | null;
 };
-type Role = { value: AuthUser['role']; label: string };
+type Role = { value: AuthUser['role'] };
 
 export default function UsersIndex({
     users,
@@ -383,60 +384,7 @@ export default function UsersIndex({
                                     {t('users.no_results')}
                                 </p>
                             )}
-                            {users.last_page > 1 && (
-                                <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4">
-                                    <span className="text-sm text-muted-foreground">
-                                        {t('common.page_of', {
-                                            current: users.current_page,
-                                            total: users.last_page,
-                                        })}
-                                    </span>
-                                    <div className="flex gap-2">
-                                        {users.prev_page_url ? (
-                                            <Button
-                                                asChild
-                                                variant="outline"
-                                                size="sm"
-                                            >
-                                                <Link
-                                                    href={users.prev_page_url}
-                                                >
-                                                    {t('common.previous')}
-                                                </Link>
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                disabled
-                                                variant="outline"
-                                                size="sm"
-                                            >
-                                                {t('common.previous')}
-                                            </Button>
-                                        )}
-                                        {users.next_page_url ? (
-                                            <Button
-                                                asChild
-                                                variant="outline"
-                                                size="sm"
-                                            >
-                                                <Link
-                                                    href={users.next_page_url}
-                                                >
-                                                    {t('common.next')}
-                                                </Link>
-                                            </Button>
-                                        ) : (
-                                            <Button
-                                                disabled
-                                                variant="outline"
-                                                size="sm"
-                                            >
-                                                {t('common.next')}
-                                            </Button>
-                                        )}
-                                    </div>
-                                </div>
-                            )}
+                            <Pager page={users} className="border-t p-4" />
                         </CardContent>
                     </Card>
 
@@ -471,12 +419,14 @@ export default function UsersIndex({
                                                 {t('users.mail_unavailable')}
                                             </p>
                                         )}
-                                        <Field
+                                        <FormField
+                                            required
                                             label={t('common.name')}
                                             name="name"
                                             error={errors.name}
                                         />
-                                        <Field
+                                        <FormField
+                                            required
                                             label={t('common.email')}
                                             name="email"
                                             type="email"
@@ -587,24 +537,5 @@ export default function UsersIndex({
                 </div>
             </div>
         </>
-    );
-}
-
-function Field({
-    label,
-    error,
-    ...props
-}: React.ComponentProps<typeof Input> & {
-    label: string;
-    error?: string;
-}) {
-    const id = useId();
-
-    return (
-        <div className="space-y-1.5">
-            <Label htmlFor={id}>{label}</Label>
-            <Input required {...props} id={id} />
-            {error && <p className="text-xs text-destructive">{error}</p>}
-        </div>
     );
 }

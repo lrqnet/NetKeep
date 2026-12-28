@@ -28,7 +28,7 @@ class UpdateExchangeService
         try {
             foreach ($required as $name => $maximum) {
                 $asset = $assets[$name] ?? null;
-                if (! is_array($asset) || ! $this->trustedAssetUrl($asset['url'] ?? null)) {
+                if (! is_array($asset) || ! ReleaseVersion::trustedAssetUrl($asset['url'] ?? null)) {
                     throw new RuntimeException('update_asset_untrusted');
                 }
                 if ((int) ($asset['size'] ?? 0) < 1 || (int) ($asset['size'] ?? 0) > $maximum) {
@@ -78,12 +78,6 @@ class UpdateExchangeService
     public function path(): string
     {
         return rtrim((string) config('netkeep.updates.exchange_path'), '/');
-    }
-
-    private function trustedAssetUrl(mixed $url): bool
-    {
-        return is_string($url)
-            && preg_match('#^https://github\.com/lrqnet/NetKeep/releases/download/v\d+\.\d+\.\d+/[A-Za-z0-9._-]+$#', $url) === 1;
     }
 
     private function digest(mixed $digest): ?string

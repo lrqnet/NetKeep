@@ -10,18 +10,19 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-34d399" alt="AGPL-3.0 license"></a>
   <a href="https://github.com/lrqnet/NetKeep/releases/latest"><img src="https://img.shields.io/github/v/release/lrqnet/NetKeep?color=0f172a" alt="Latest published NetKeep release"></a>
   <a href="https://hub.docker.com/r/lrqnet/netkeep"><img src="https://img.shields.io/badge/Docker-amd64%20%7C%20arm64-2496ed?logo=docker&logoColor=white" alt="Docker images for amd64 and arm64"></a>
-  <a href="https://github.com/ytti/oxidized"><img src="https://img.shields.io/badge/Oxidized-0.38.1-475569" alt="Oxidized 0.38.1"></a>
+  <a href="https://github.com/ytti/oxidized"><img src="https://img.shields.io/badge/Oxidized-1.0.0-475569" alt="Oxidized 1.0.0"></a>
 </p>
 
-This branch targets **v1.1.0**. Check the [published releases](https://github.com/lrqnet/NetKeep/releases)
+This branch targets **v1.2.0**. Check the [published releases](https://github.com/lrqnet/NetKeep/releases)
 for the version and security fixes available to install. The [changelog](CHANGELOG.md)
-lists changes by version. Upgrading from **v1.0.13** requires a one-time
-[host preparation](docs/UPGRADE.md) before the owner can start the update in the panel.
+lists changes by version. From **v1.1.0**, the owner can update to v1.2.0 in the panel.
+Upgrading from **v1.0.13** first requires the one-time [host preparation](docs/UPGRADE.md)
+and the update to v1.1.0.
 Keep a verified, encrypted backup outside the installation.
 
 NetKeep is designed for Internet service providers and infrastructure teams
 that need a safe and approachable way to manage network configuration backups.
-It uses [Oxidized 0.38.1](https://github.com/ytti/oxidized) as its collection engine,
+It uses [Oxidized 1.0.0](https://github.com/ytti/oxidized) as its collection engine,
 with [upstream model regression tests](docker/oxidized/README.md), and adds
 inventory, authentication, audit logs, permanent Git history, notifications,
 and encrypted redundancy.
@@ -71,7 +72,7 @@ and encrypted redundancy.
   Git mirroring.
 - Owner, administrator, operator, and reader roles, with optional TOTP 2FA and
   passkeys.
-- English, Brazilian Portuguese, and Latin American Spanish interfaces.
+- English, Brazilian Portuguese, Latin American Spanish, and French interfaces.
 - Hourly official-release detection and signed, coordinated stack updates with
   mandatory encrypted recovery snapshots, idempotent submission, and durable
   progress across navigation or app restarts.
@@ -81,7 +82,7 @@ and encrypted redundancy.
 
 ```mermaid
 flowchart LR
-    devices["Network devices"] -->|"Read-only collection"| oxidized["Oxidized 0.38.1"]
+    devices["Network devices"] -->|"Read-only collection"| oxidized["Oxidized 1.0.0"]
     panel["NetKeep panel"] -->|"Nodes and collection control"| oxidized
     oxidized -->|"Versioned configurations"| git[("Permanent Git history")]
     git --> panel

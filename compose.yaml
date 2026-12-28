@@ -1,7 +1,7 @@
 name: netkeep
 
 x-netkeep-image: &netkeep-image
-    image: ${NETKEEP_IMAGE:-docker.io/lrqnet/netkeep:1.1.0}
+    image: ${NETKEEP_IMAGE:-docker.io/lrqnet/netkeep:1.2.0}
 
 x-netkeep-environment: &netkeep-environment
     APP_ENV: production
@@ -289,7 +289,7 @@ services:
             - egress
 
     oxidized:
-        image: ${NETKEEP_OXIDIZED_IMAGE:-docker.io/lrqnet/netkeep-oxidized:0.38.1-r1}
+        image: ${NETKEEP_OXIDIZED_IMAGE:-docker.io/lrqnet/netkeep-oxidized:1.0.0-r1}
         user: '30000:30000'
         restart: unless-stopped
         read_only: true
@@ -314,8 +314,19 @@ services:
         healthcheck:
             test:
                 [
-                    'CMD-SHELL',
-                    'ruby -rnet/http -e "u=URI(''http://localhost:8888/nodes.json'');r=Net::HTTP::Get.new(u);r[''Host'']=''oxidized'';exit(Net::HTTP.start(u.host,u.port){|h|h.request(r)}.is_a?(Net::HTTPSuccess) ? 0 : 1)"',
+                    'CMD',
+                    'curl',
+                    '--fail',
+                    '--silent',
+                    '--noproxy',
+                    '*',
+                    '--max-time',
+                    '4',
+                    '--output',
+                    '/dev/null',
+                    '--header',
+                    'Host: oxidized',
+                    'http://localhost:8888/nodes.json',
                 ]
             interval: 15s
             timeout: 5s
@@ -325,7 +336,7 @@ services:
             - device_access
 
     sandbox:
-        image: ${NETKEEP_OXIDIZED_IMAGE:-docker.io/lrqnet/netkeep-oxidized:0.38.1-r1}
+        image: ${NETKEEP_OXIDIZED_IMAGE:-docker.io/lrqnet/netkeep-oxidized:1.0.0-r1}
         command: ['/usr/local/bin/netkeep-sandbox-controller']
         user: '30000:30000'
         restart: unless-stopped
@@ -352,8 +363,19 @@ services:
         healthcheck:
             test:
                 [
-                    'CMD-SHELL',
-                    'ruby -rnet/http -e "u=URI(''http://localhost:8888/nodes.json'');r=Net::HTTP::Get.new(u);r[''Host'']=''sandbox'';exit(Net::HTTP.start(u.host,u.port){|h|h.request(r)}.is_a?(Net::HTTPSuccess) ? 0 : 1)"',
+                    'CMD',
+                    'curl',
+                    '--fail',
+                    '--silent',
+                    '--noproxy',
+                    '*',
+                    '--max-time',
+                    '4',
+                    '--output',
+                    '/dev/null',
+                    '--header',
+                    'Host: sandbox',
+                    'http://localhost:8888/nodes.json',
                 ]
             interval: 15s
             timeout: 5s
@@ -402,7 +424,7 @@ services:
             - internal
 
     updater:
-        image: ${NETKEEP_UPDATER_IMAGE:-docker.io/lrqnet/netkeep-updater:1.1.0}
+        image: ${NETKEEP_UPDATER_IMAGE:-docker.io/lrqnet/netkeep-updater:1.2.0}
         restart: unless-stopped
         group_add:
             - '20000'

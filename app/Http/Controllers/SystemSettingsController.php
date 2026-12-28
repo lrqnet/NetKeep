@@ -11,6 +11,7 @@ use App\Services\CanonicalUrlService;
 use App\Services\CollectionCoverage;
 use App\Services\OxidizedEngineConfigService;
 use App\Services\SessionRevoker;
+use App\Support\RecentPassword;
 use DateTimeZone;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -66,10 +67,7 @@ class SystemSettingsController extends Controller
             ],
         ]);
         if ((int) $data['collection_concurrency'] > 10) {
-            abort_unless(
-                (int) $request->session()->get('auth.password_confirmed_at', 0) >= now()->subMinutes(5)->timestamp,
-                423,
-            );
+            RecentPassword::require($request);
         }
         $organization = Organization::query()->firstOrFail();
         $settings = array_merge($organization->settings ?? [], [

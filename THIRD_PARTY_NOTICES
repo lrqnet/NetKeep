@@ -2,15 +2,15 @@ THIRD-PARTY NOTICES
 
 Oxidized
 --------
-NetKeep builds a separate service from oxidized/oxidized:0.38.1, with
+NetKeep builds a separate service from oxidized/oxidized:1.0.0, with
 checksums for the installed model files in docker/oxidized/upstream.json.
 The upstream regression tests retain Apache-2.0 licensing. Oxidized is developed at https://github.com/ytti/oxidized
 and is licensed under the Apache License, Version 2.0.
 
 NetKeep does not claim ownership of Oxidized. The upstream source and exact
-license for version 0.38.1 are available at:
-https://github.com/ytti/oxidized/tree/0.38.1
-https://github.com/ytti/oxidized/blob/0.38.1/LICENSE
+license for version 1.0.0 are available at:
+https://github.com/ytti/oxidized/tree/1.0.0
+https://github.com/ytti/oxidized/blob/1.0.0/LICENSE
 
 Rubyzip
 -------

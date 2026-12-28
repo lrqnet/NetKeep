@@ -16,6 +16,7 @@ use App\Services\ReleaseVersion;
 use App\Services\UpdateOperationPresenter;
 use App\Services\UpdateOperationService;
 use App\Services\UpdaterHeartbeatService;
+use App\Support\RecentPassword;
 use App\Support\UserInputLimits;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -134,7 +135,7 @@ class UpdateController extends Controller
             'accepted' => ['required', 'accepted'],
             'confirmation' => ['nullable', 'string', 'max:64'],
         ]);
-        if ((int) $request->session()->get('auth.password_confirmed_at', 0) < now()->subMinutes(5)->timestamp) {
+        if (! RecentPassword::confirmed($request)) {
             throw ValidationException::withMessages([
                 'reauthentication' => __('netkeep.updates.reauthentication_required'),
             ]);

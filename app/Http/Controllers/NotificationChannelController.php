@@ -9,6 +9,7 @@ use App\Services\NetworkTargetGuard;
 use App\Services\NotificationSender;
 use App\Services\OutboundUrlGuard;
 use App\Services\ProviderMail;
+use App\Support\RecentPassword;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Lang;
@@ -86,11 +87,7 @@ class NotificationChannelController extends Controller
             $port = (int) $data['config']['port'];
             if (! in_array($port, [25, 465, 587], true)) {
                 abort_unless($request->user()->role->canManageOwnership(), 403);
-                abort_unless(
-                    (int) $request->session()->get('auth.password_confirmed_at', 0)
-                        >= now()->subMinutes(5)->timestamp,
-                    423,
-                );
+                RecentPassword::require($request);
                 abort_unless(
                     hash_equals("I ACCEPT SMTP PORT {$port}", (string) ($data['config']['port_confirmation'] ?? '')),
                     422,
@@ -134,12 +131,7 @@ class NotificationChannelController extends Controller
         ]);
         $rotated = filled($data['replacement'] ?? null);
         if ($rotated) {
-            if ((int) $request->session()->get('auth.password_confirmed_at', 0) < now()->subMinutes(5)->timestamp) {
-                abort_if($request->expectsJson(), 423);
-                $request->session()->put('url.intended', route('notifications.index'));
-
-                return redirect()->route('password.confirm');
-            }
+            RecentPassword::require($request, route('notifications.index'));
             $channel->config = array_replace($channel->config, [$field => $data['replacement']]);
             $channel->forceFill(['last_tested_at' => null, 'last_error' => null]);
         }

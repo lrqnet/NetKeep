@@ -5,78 +5,21 @@ import {
     LoaderCircle,
     RotateCw,
 } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { usePolledUpdateOperation } from '@/hooks/use-polled-update-operation';
 import { useUpdateOperationElapsed } from '@/hooks/use-update-operation-elapsed';
 import { useI18n } from '@/i18n';
 import { cn } from '@/lib/utils';
-import { updateOperationActive } from '@/types/updates';
-import type { UpdateOperation } from '@/types/updates';
 
 export function UpdateOperationBanner() {
     const page = usePage();
     const sharedOperation = page.props.netkeep.update?.operation ?? null;
-    const [polledOperation, setPolledOperation] =
-        useState<UpdateOperation | null>(null);
-    const [reconnectingUuid, setReconnectingUuid] = useState<string | null>(
-        null,
-    );
     const { t } = useI18n();
-    const operation =
-        polledOperation?.uuid === sharedOperation?.uuid
-            ? polledOperation
-            : sharedOperation;
-    const reconnecting = reconnectingUuid === operation?.uuid;
-    const operationUuid = operation?.uuid;
-    const operationActive = operation
-        ? updateOperationActive(operation)
-        : false;
-
-    useEffect(() => {
-        if (
-            !operationUuid ||
-            !operationActive ||
-            page.url.startsWith('/updates')
-        ) {
-            return;
-        }
-
-        let cancelled = false;
-        const refresh = async () => {
-            try {
-                const response = await fetch(
-                    `/updates/operations/${operationUuid}`,
-                    {
-                        credentials: 'same-origin',
-                        headers: { Accept: 'application/json' },
-                        cache: 'no-store',
-                    },
-                );
-
-                if (!response.ok) {
-                    throw new Error('update_operation_unavailable');
-                }
-
-                const next = (await response.json()) as UpdateOperation;
-
-                if (!cancelled) {
-                    setPolledOperation(next);
-                    setReconnectingUuid(null);
-                }
-            } catch {
-                if (!cancelled) {
-                    setReconnectingUuid(operationUuid);
-                }
-            }
-        };
-
-        const interval = window.setInterval(() => void refresh(), 5000);
-        void refresh();
-
-        return () => {
-            cancelled = true;
-            window.clearInterval(interval);
-        };
-    }, [operationActive, operationUuid, page.url]);
+    const { operation, reconnecting } = usePolledUpdateOperation(
+        sharedOperation,
+        5000,
+        !page.url.startsWith('/updates'),
+    );
 
     const elapsed = useUpdateOperationElapsed(operation);
     const message = useMemo(() => {

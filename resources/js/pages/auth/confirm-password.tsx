@@ -4,14 +4,7 @@ import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { store } from '@/routes/password/confirm';
-/* @chisel-passkeys */
-import {
-    index as confirmOptions,
-    store as confirmStore,
-} from '@/actions/Laravel/Passkeys/Http/Controllers/PasskeyConfirmationController';
 import PasskeyVerify from '@/components/passkey-verify';
-/* @end-chisel-passkeys */
 import { useI18n } from '@/i18n';
 
 export default function ConfirmPassword() {
@@ -21,19 +14,24 @@ export default function ConfirmPassword() {
         <>
             <Head title={t('auth.confirm_head')} />
 
-            {/* @chisel-passkeys */}
             <PasskeyVerify
                 routes={{
-                    options: confirmOptions(),
-                    submit: confirmStore(),
+                    options: {
+                        url: '/passkeys/confirm/options',
+                        method: 'get',
+                    },
+                    submit: { url: '/passkeys/confirm', method: 'post' },
                 }}
                 label={t('auth.confirm_with_passkey')}
                 loadingLabel={t('auth.confirming')}
                 separator={t('auth.or_confirm_password')}
             />
-            {/* @end-chisel-passkeys */}
 
-            <Form {...store.form()} resetOnSuccess={['password']}>
+            <Form
+                action="/user/confirm-password"
+                method="post"
+                resetOnSuccess={['password']}
+            >
                 {({ processing, errors }) => (
                     <div className="space-y-6">
                         <div className="grid gap-2">

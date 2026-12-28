@@ -2,10 +2,7 @@
 
 namespace App\Providers;
 
-/* @chisel-registration */
-
 use App\Actions\Fortify\CreateNewUser;
-/* @end-chisel-registration */
 use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Controllers\PasswordResetRequestController;
 use App\Models\User;
@@ -13,6 +10,7 @@ use App\Services\MailDelivery;
 use App\Support\UserInputLimits;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -56,9 +54,7 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureActions(): void
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
-        /* @chisel-registration */
         Fortify::createUsersUsing(CreateNewUser::class);
-        /* @end-chisel-registration */
 
         Fortify::authenticateUsing(function (Request $request): ?User {
             $credentials = $request->validate([
@@ -68,10 +64,15 @@ class FortifyServiceProvider extends ServiceProvider
 
             return app(Timebox::class)->call(function () use ($credentials): ?User {
                 $user = User::query()->where('email', Str::lower($credentials['email']))->first();
+                if (! $user || ! $user->is_active || ! password_verify($credentials['password'], $user->password)) {
+                    return null;
+                }
+                // Keep stored hashes on the current algorithm and cost.
+                if (Hash::needsRehash($user->password)) {
+                    $user->forceFill(['password' => $credentials['password']])->saveQuietly();
+                }
 
-                return $user && $user->is_active && password_verify($credentials['password'], $user->password)
-                    ? $user
-                    : null;
+                return $user;
             }, 200_000);
         });
     }
@@ -99,13 +100,6 @@ class FortifyServiceProvider extends ServiceProvider
             'mailAvailable' => app(MailDelivery::class)->available(),
         ]));
 
-        /* @chisel-email-verification */
-        Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
-            'status' => $request->session()->get('status'),
-        ]));
-        /* @end-chisel-email-verification */
-
-        /* @chisel-registration */
         Fortify::registerView(function () {
             abort_if(User::query()->exists(), 404);
 
@@ -115,15 +109,10 @@ class FortifyServiceProvider extends ServiceProvider
                 'installationTokenRequired' => true,
             ]);
         });
-        /* @end-chisel-registration */
 
-        /* @chisel-2fa */
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
-        /* @end-chisel-2fa */
 
-        /* @chisel-password-confirmation */
         Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
-        /* @end-chisel-password-confirmation */
     }
 
     /**
@@ -131,24 +120,25 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureRateLimiting(): void
     {
-        /* @chisel-2fa */
         RateLimiter::for('two-factor', function (Request $request) {
             return Limit::perMinute(5)->by($request->session()->get('login.id'));
         });
-        /* @end-chisel-2fa */
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $account = Str::transliterate(Str::lower((string) $request->input(Fortify::username())));
 
-            return Limit::perMinute(5)->by($throttleKey);
+            // The account limit also stops guesses spread across many addresses. Passkeys keep working.
+            return [
+                Limit::perMinute(5)->by('pair|'.$account.'|'.$request->ip()),
+                Limit::perMinute(30)->by('address|'.$request->ip()),
+                Limit::perHour(50)->by('account|'.hash('sha256', $account)),
+            ];
         });
 
-        /* @chisel-passkeys */
         RateLimiter::for('passkeys', function (Request $request) {
             return Limit::perMinute(10)->by(
                 hash('sha256', $request->session()->getId().'|'.$request->ip()),
             );
         });
-        /* @end-chisel-passkeys */
     }
 }

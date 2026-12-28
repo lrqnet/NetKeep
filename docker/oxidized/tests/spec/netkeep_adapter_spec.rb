@@ -22,7 +22,7 @@ class NetKeepAdapterTest < Minitest::Test
 
   def test_discard_removed_changed_and_unversioned_work_without_reusing_credentials
     [
-      { ip: '192.0.2.51' }, { password: 'updated' }, { enable: 'other' },
+      { ip: '192.0.2.51' }, { group: 'group-2' }, { password: 'updated' }, { enable: 'other' },
       { netkeep_revision: 'b' * 64 }, { netkeep_revision: nil }, { netkeep_revision: 'invalid' }
     ].each do |change|
       assert_equal 200, enqueue(TARGET).status
@@ -135,7 +135,7 @@ class NetKeepAdapterTest < Minitest::Test
   def test_sandbox_redacts_source_logs_and_listings_without_changing_the_queue
     hooks = Class.new(Oxidized::HookManager)
     node_class = Class.new(Oxidized::Node)
-    NetKeepOxidized.install_sandbox!(node: node_class, hooks: hooks)
+    NetKeepOxidized.install_sandbox!(node: node_class, hooks: hooks, manager: Class.new(Oxidized::Manager))
     record = target_record.merge(vars: { 'enable' => 'private-enable' })
     entry = hooks.new.source_node_transform(node: record, node_raw: {}, context: self)
     assert_equal '[redacted node]', entry.to_s
@@ -147,13 +147,31 @@ class NetKeepAdapterTest < Minitest::Test
     refute sandbox.is_a?(NetKeepOxidized::TrackedNode)
   end
 
+  def test_legacy_supermicro_devices_load_the_edgecos_model_in_both_engines
+    production = Class.new(Oxidized::Manager)
+    sandbox = Class.new(Oxidized::Manager)
+    NetKeepOxidized.install!(nodes: Class.new(Oxidized::Nodes), worker: Class.new(Oxidized::Worker),
+                             hooks: Class.new(Oxidized::HookManager), manager: production)
+    NetKeepOxidized.install_sandbox!(node: Class.new(Oxidized::Node), hooks: Class.new(Oxidized::HookManager),
+                                     manager: sandbox)
+    refute File.exist?(File.join(Oxidized::Config::MODEL_DIR, 'supermicro.rb'))
+
+    [production, sandbox].each do |manager|
+      loaded = manager.new
+      assert loaded.add_model('supermicro')
+      assert_equal EdgeCOS, loaded.model.fetch('supermicro')
+      refute loaded.add_model('missing_fixture')
+    end
+    refute Oxidized::Manager.new.add_model('supermicro')
+  end
+
   private
 
   def engine_classes
     nodes = Class.new(Oxidized::Nodes)
     worker = Class.new(Oxidized::Worker)
     hooks = Class.new(Oxidized::HookManager)
-    NetKeepOxidized.install!(nodes: nodes, worker: worker, hooks: hooks)
+    NetKeepOxidized.install!(nodes: nodes, worker: worker, hooks: hooks, manager: Class.new(Oxidized::Manager))
     [nodes, worker, hooks]
   end
 

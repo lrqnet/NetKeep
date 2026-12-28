@@ -12,15 +12,19 @@ class ModelRubyGenerator
     public function generate(string $slug, array $definition): string
     {
         $class = Str::studly($slug);
-        $prompt = $this->rubyString((string) ($definition['prompt'] ?? '[>#]'));
-        $comment = $this->rubyString((string) ($definition['comment'] ?? '# '));
+        $promptSource = (string) ($definition['prompt'] ?? '[>#]');
+        $prompt = $this->rubyString($promptSource);
+        $promptEncoding = $this->binarySuffix($promptSource);
+        $commentSource = (string) ($definition['comment'] ?? '# ');
+        $comment = $this->rubyString($commentSource);
+        $commentEncoding = $this->binarySuffix($commentSource);
         $commands = array_values(array_filter((array) ($definition['commands'] ?? ['show running-config'])));
         $commandLines = collect($commands)
             ->map(fn (mixed $command): string => "  cmd '".$this->rubyString((string) $command)."'")
             ->implode("\n");
         $filters = collect((array) ($definition['filters'] ?? []))
             ->filter(fn (mixed $filter): bool => is_string($filter) && $filter !== '')
-            ->map(fn (mixed $filter): string => "    cfg.gsub! Regexp.new('".$this->rubyString((string) $filter)."'), ''")
+            ->map(fn (mixed $filter): string => "    cfg.gsub! Regexp.new('".$this->rubyString((string) $filter)."'".$this->binarySuffix((string) $filter)."), ''")
             ->implode("\n");
         $filterLines = $filters !== '' ? "\n{$filters}" : '';
         $session = collect();
@@ -50,11 +54,11 @@ RUBY);
 
         return <<<RUBY
 class {$class} < Oxidized::Model
-  prompt Regexp.new('^.*{$prompt}\\s?$')
-  comment '{$comment}'
+  prompt Regexp.new('^.*{$prompt}\\s?$'{$promptEncoding})
+  comment '{$comment}'{$commentEncoding}
 
   cmd :all do |cfg|
-    cfg.gsub! /\r/, ''
+    cfg.gsub! /\\r/, ''
 {$filterLines}
     cfg
   end
@@ -63,6 +67,14 @@ class {$class} < Oxidized::Model
 {$sessionBlock}
 end
 RUBY;
+    }
+
+    /**
+     * Oxidized 1.0.0 handles device output as binary, so non-ASCII literals must be binary too.
+     */
+    private function binarySuffix(string $value): string
+    {
+        return preg_match('/[^\x00-\x7F]/', $value) === 1 ? '.b' : '';
     }
 
     private function rubyString(string $value): string

@@ -10,7 +10,8 @@ class CustomModelPublisher
 {
     public function validate(CustomModel $model): ?string
     {
-        $process = new Process(['ruby', '-c']);
+        // Oxidized loads model files as UTF-8; standard input would otherwise follow the container locale.
+        $process = new Process(['ruby', '-c'], null, ['LC_ALL' => 'C.UTF-8', 'LANG' => 'C.UTF-8']);
         $process->setInput($model->ruby_source);
         $process->setTimeout(10);
         $process->run();

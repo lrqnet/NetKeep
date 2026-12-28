@@ -32,7 +32,7 @@ class ContainerRuntimeTest extends TestCase
         $script = file_get_contents($path);
 
         $this->assertIsString($script);
-        $this->assertStringContainsString('queue:work --sleep=3 --tries=3 --max-time=300', $script);
+        $this->assertStringContainsString('queue:work --sleep=3 --tries=3 --max-time=3600', $script);
         $this->assertStringContainsString('trap stop_worker INT TERM', $script);
         $this->assertStringContainsString('kill -TERM "$worker_pid"', $script);
         $this->assertStringNotContainsString('--stop-when-empty', $script);

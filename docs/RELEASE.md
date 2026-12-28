@@ -158,9 +158,9 @@ a rejeição de uma identidade incorreta e de um manifesto alterado.
 A imagem de Cosign 3.1.6-r3 é fixada por digest e verificada com a
 [identidade de publicação da Chainguard](https://images.chainguard.dev/directory/image/cosign/provenance).
 O Compose v5.8.1 é compilado a partir do módulo Go conferido por checksum,
-com `x/net` v0.62.0 e versões compatíveis de `x/crypto` e `x/text`. Os
-checksums adicionais ficam em `docker/updater/compose.sum`. A revisão do
-Compose é identificada por `+netkeep.1`. Para alterar essas dependências,
+com `x/net` v0.65.0 e versões compatíveis de `x/crypto`, `x/text`, `x/sys`
+e `x/term`. Os checksums adicionais ficam em `docker/updater/compose.sum`.
+A revisão do Compose é identificada por `+netkeep.2`. Para alterar essas dependências,
 repita a auditoria dos binários e da imagem final nas duas arquiteturas.
 
 ## Ensaio de migração

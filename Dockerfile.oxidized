@@ -23,10 +23,10 @@ RUN command -v curl >/dev/null \
 
 # FTD requires rubyzip. Verify the immutable gem before installing it locally.
 RUN cd /tmp \
-    && gem fetch rubyzip --version 3.7.1 \
-    && echo '483aa0f698822a290c0edf2aee6f41bc80870878cb5cd74af03b48d006c85e9e  rubyzip-3.7.1.gem' | sha256sum -c - \
-    && gem install --local rubyzip-3.7.1.gem --no-document --ignore-dependencies \
-    && rm rubyzip-3.7.1.gem
+    && gem fetch rubyzip --version 3.10.1 \
+    && echo '918180eeb9187e367c0fa1953f256b3e6e4a04e8c26651645bb3b3e097df117e  rubyzip-3.10.1.gem' | sha256sum -c - \
+    && gem install --local rubyzip-3.10.1.gem --no-document --ignore-dependencies \
+    && rm rubyzip-3.10.1.gem
 
 COPY docker/oxidized/upstream.json docker/oxidized/LICENSE docker/oxidized/verify.rb /usr/local/share/netkeep-oxidized/
 COPY docker/oxidized/netkeep_adapter.rb docker/oxidized/production.rb docker/oxidized/sandbox.rb /usr/local/share/netkeep-oxidized/

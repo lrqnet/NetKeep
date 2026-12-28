@@ -45,9 +45,9 @@ COPY public public
 COPY components.json tsconfig.json vite.config.ts ./
 RUN RAYON_NUM_THREADS=2 npm run build
 
-FROM postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35 AS postgres-client
+FROM postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0 AS postgres-client
 
-FROM dunglas/frankenphp:1-php8.4-bookworm@sha256:7dfebdddf5f92d0edfceb6905c9fc88e82906639eb5e14644b8851a416da90a9 AS php-runtime
+FROM dunglas/frankenphp:1-php8.4-bookworm@sha256:3cc79baefc7d57f3e715dd41751a0d2100858bc7e6b39e4474b6831caebaaaaf AS php-runtime
 COPY scripts/check-php-security.php /usr/local/lib/netkeep/check-php-security.php
 RUN php /usr/local/lib/netkeep/check-php-security.php \
     && frankenphp php-cli /usr/local/lib/netkeep/check-php-security.php

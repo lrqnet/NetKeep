@@ -8,6 +8,6 @@
     "rollback_safe": false,
     "requires_host_steps": false,
     "estimated_downtime_seconds": 300,
-    "validation_report_sha256": "5df40684da336d7a5d779d912a31376ec8c8d842fe0227d9b77575b7068b28f4",
+    "validation_report_sha256": "8f855afc4c76ee8a3a9dcd64c4a157775de747a477857df3cfdeb70fb78c7e8e",
     "validated_source_version": "1.1.0"
 }

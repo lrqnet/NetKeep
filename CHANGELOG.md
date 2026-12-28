@@ -19,6 +19,8 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 - Senhas com hash antigo são atualizadas para o algoritmo e o custo atuais no próximo login.
 - As rotas de arquivos privados do disco local ficam desativadas, porque o NetKeep não emite URLs assinadas de armazenamento.
 - A autenticação em dois fatores continua opcional.
+- Imagens atualizadas para os alertas publicados em 28 de dezembro: FrankenPHP 1.14.3 com PHP 8.4.29 e Go 1.27.5; Docker Compose do atualizador recompilado com `golang.org/x/net` 0.65.0 (revisão `v5.8.1+netkeep.2`); rubyzip 3.10.1 no motor; PostgreSQL 18.7 com a reconstrução de 19 de dezembro da imagem oficial, que corrige pacotes do Debian. A versão do PostgreSQL e o formato dos dados não mudam.
+- `egulias/email-validator` 4.0.7 corrige injeção de comandos SMTP e uso quadrático de CPU na validação de e-mails. `league/commonmark` 2.12.0 limita a extensão de incorporação, que o NetKeep não usa.
 
 ### Plataforma
 

@@ -11,10 +11,10 @@ patches (node list, node, worker, hooks, HTTP source, Git output, SSH and
 Telnet input) and the models covered by earlier backports. The build verifies
 the installed files offline. They match the `1.0.0` tag of the upstream
 repository. A version mismatch fails the build instead of
-overwriting the upstream code. The FTD dependency rubyzip 3.7.1 is verified
+overwriting the upstream code. The FTD dependency rubyzip 3.10.1 is verified
 before installation. The base image also includes the Debian copy of
 rubyzip 2.3.2. The regression runner checks the active gem after loading the
-models and fails unless Ruby selected 3.7.1.
+models and fails unless Ruby selected 3.10.1.
 
 ## Regression tests
 

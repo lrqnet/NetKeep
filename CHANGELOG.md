@@ -3,6 +3,12 @@
 Todas as mudanças relevantes serão registradas aqui. O projeto segue
 [Semantic Versioning](https://semver.org/).
 
+## [Não publicado]
+
+### Correções
+
+- A página inicial lista o francês entre os idiomas disponíveis.
+
 ## [1.2.0] - 2026-12-28
 
 ### Idiomas

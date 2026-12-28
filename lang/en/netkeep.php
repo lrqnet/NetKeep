@@ -2,14 +2,7 @@
 
 return [
     'setup' => [
-        'completed' => 'Setup completed successfully.',
         'invalid_installation_token' => 'The server installation token is invalid or has already been used.',
-    ],
-    'roles' => [
-        'owner' => 'Owner',
-        'admin' => 'Administrator',
-        'operator' => 'Operator',
-        'viewer' => 'Viewer',
     ],
     'users' => [
         'reset_requested' => 'If the account is active and email is available, you will receive a recovery link.',
@@ -42,10 +35,8 @@ return [
         'created' => 'Device added.',
         'updated' => 'Device updated.',
         'deleted' => 'Device disabled. Its history was preserved.',
-        'disabled' => 'This device is disabled.',
         'collection_queued' => 'Collection added to the queue.',
         'collection_force_queued' => 'Forced collection added to the queue. Risk acceptance was audited.',
-        'collection_rejected' => 'Oxidized did not accept the collection.',
         'collection_cooldown' => 'A manual collection is already in cooldown until :time.',
         'collection_requires_approval' => 'This device must be approved and enabled before collection.',
         'collection_approval_invalidated' => 'The technical approval changed. Review and approve the device again.',
@@ -146,7 +137,6 @@ return [
     ],
     'updates' => [
         'policy_saved' => 'Update policy saved.',
-        'none_available' => 'No compatible update is available.',
         'queued' => 'The pre-update backup and update were queued.',
         'check_queued' => 'The update check was queued.',
         'already_running' => 'Another update operation is already running.',
@@ -172,7 +162,6 @@ return [
         'updated' => 'System settings updated.',
         'canonical_url_origin_only' => 'The canonical URL must contain only scheme, host, and optional port.',
         'canonical_tls_failed' => 'The HTTPS configuration could not be safely applied. The previous configuration was preserved.',
-        'canonical_url_changed' => 'The canonical URL changed. Sessions and passkeys were revoked.',
         'engine_security_failed' => 'Oxidized did not accept the safe collection limits. The previous configuration was preserved.',
     ],
     'profile' => ['updated' => 'Profile updated.'],
@@ -189,8 +178,6 @@ return [
         'overdue' => 'Collection for :device is overdue.',
         'backup_completed' => 'Encrypted backup completed for :destination.',
         'backup_failed' => 'The encrypted backup failed.',
-        'update_started' => 'The NetKeep update has started.',
-        'update_failed' => 'The NetKeep update failed.',
         'update_available' => 'NetKeep :version is available. The installed version is :current_version.',
         'device_recovered' => 'Device :device recovered.',
         'device_failed' => 'Collection failed for device :device.',

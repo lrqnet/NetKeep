@@ -27,7 +27,7 @@ async function changeLanguage(
     expect([302, 303]).toContain((await response).status());
 }
 
-test('persists English, Portuguese and Spanish preferences', async ({
+test('persists English, Portuguese, Spanish and French preferences', async ({
     page,
 }) => {
     await gotoWithTlsRetry(page, '/dashboard');
@@ -42,7 +42,15 @@ test('persists English, Portuguese and Spanish preferences', async ({
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
 
-    await changeLanguage(page, 'Español', 'English');
+    await changeLanguage(page, 'Español', 'Français');
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'fr');
+    await expect(
+        page.getByRole('link', { name: 'Équipements' }).first(),
+    ).toBeVisible();
+
+    await changeLanguage(page, 'Français', 'English');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 });
 

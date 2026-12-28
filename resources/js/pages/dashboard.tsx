@@ -270,7 +270,7 @@ export default function Dashboard({
                                         </Badge>
                                     </div>
                                     <p className="mt-4 text-lg font-semibold">
-                                        Oxidized 0.38.1
+                                        Oxidized 1.0.0
                                     </p>
                                     <p className="mt-1 text-sm text-muted-foreground">
                                         {engine?.ok

@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\RestoreOperation;
+use App\Support\PdoValue;
 use Illuminate\Contracts\Foundation\MaintenanceMode;
 use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\Cache;
@@ -1147,11 +1148,6 @@ class RestoreCoordinator
 
     private function queryValue(PDO $pdo, string $sql): mixed
     {
-        $statement = $pdo->query($sql);
-        if ($statement === false) {
-            throw new RuntimeException('restore_database_query_failed');
-        }
-
-        return $statement->fetchColumn();
+        return PdoValue::first($pdo, $sql, new RuntimeException('restore_database_query_failed'));
     }
 }

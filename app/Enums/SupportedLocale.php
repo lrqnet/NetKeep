@@ -7,6 +7,7 @@ enum SupportedLocale: string
     case English = 'en';
     case PortugueseBrazil = 'pt_BR';
     case Spanish = 'es';
+    case French = 'fr';
 
     /**
      * @return array<int, string>
@@ -38,6 +39,7 @@ enum SupportedLocale: string
             self::English => 'English',
             self::PortugueseBrazil => 'Português (Brasil)',
             self::Spanish => 'Español',
+            self::French => 'Français',
         };
     }
 
@@ -47,6 +49,7 @@ enum SupportedLocale: string
             self::English => 'en',
             self::PortugueseBrazil => 'pt-BR',
             self::Spanish => 'es',
+            self::French => 'fr',
         };
     }
 
@@ -56,6 +59,7 @@ enum SupportedLocale: string
             self::English => 'en-US',
             self::PortugueseBrazil => 'pt-BR',
             self::Spanish => 'es-419',
+            self::French => 'fr-FR',
         };
     }
 }

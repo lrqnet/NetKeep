@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\URL;
 
 class CanonicalUrlService
 {
+    /** @var array{url: ?string}|null */
+    private ?array $resolved = null;
+
     public function normalize(string $url): string
     {
         // Match the entire authority so a malformed IPv6 literal cannot be parsed as a host and port.
@@ -42,7 +45,20 @@ class CanonicalUrlService
         return filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false;
     }
 
+    /**
+     * Several middleware read the URL on every request, so the lookup runs once per scoped instance.
+     */
     public function url(): ?string
+    {
+        return ($this->resolved ??= ['url' => $this->lookup()])['url'];
+    }
+
+    public function forget(): void
+    {
+        $this->resolved = null;
+    }
+
+    private function lookup(): ?string
     {
         if (! Schema::hasTable('organizations')) {
             return null;

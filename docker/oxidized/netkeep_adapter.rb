@@ -4,23 +4,28 @@ require 'monitor'
 require 'oxidized'
 
 module NetKeepOxidized
-  VERSION = '0.38.1'
+  VERSION = '1.0.0'
+  # Models removed upstream that existing installations may still reference.
+  LEGACY_MODELS = { 'supermicro' => 'edgecos' }.freeze
   UUID = /\Anetkeep:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\z/i
   REVISION = Object.new.freeze
 
-  def self.install!(nodes: Oxidized::Nodes, worker: Oxidized::Worker, hooks: Oxidized::HookManager)
+  def self.install!(nodes: Oxidized::Nodes, worker: Oxidized::Worker, hooks: Oxidized::HookManager,
+                    manager: Oxidized::Manager)
     raise 'Unsupported Oxidized queue contract' unless Oxidized::VERSION == VERSION
 
     hooks.prepend(SourceRevision)
     nodes.prepend(Queue)
     worker.prepend(Worker)
+    manager.prepend(LegacyModel)
   end
 
-  def self.install_sandbox!(node: Oxidized::Node, hooks: Oxidized::HookManager)
+  def self.install_sandbox!(node: Oxidized::Node, hooks: Oxidized::HookManager, manager: Oxidized::Manager)
     raise 'Unsupported Oxidized sandbox contract' unless Oxidized::VERSION == VERSION
 
     hooks.prepend(PrivateSource)
     node.prepend(PrivateListing)
+    manager.prepend(LegacyModel)
   end
 
   def self.run_uuid(origin)
@@ -36,6 +41,19 @@ module NetKeepOxidized
   module PrivateSource
     def source_node_transform(...)
       super&.extend(PrivateEntry)
+    end
+  end
+
+  # Oxidized 0.38.1 aliased supermicro to EdgeCOS; 1.0.0 removed the shim.
+  # A local model with the legacy name still takes precedence.
+  module LegacyModel
+    def add_model(name)
+      target = LEGACY_MODELS[name.to_s]
+      return super if target.nil? || File.exist?(File.join(Oxidized::Config::ROOT, 'model', "#{name}.rb"))
+
+      loaded = super(target)
+      model[name.to_s] = model.fetch(target) if loaded
+      loaded
     end
   end
 
@@ -120,16 +138,18 @@ module NetKeepOxidized
 
     private
 
-    # Oxidized 0.38.1 calls this under the node-list mutex and sorts by last.end.
+    # Oxidized 1.0.0 calls this under the node-list mutex, matches nodes by
+    # group and name, and sorts by last.end.
     def update_nodes(incoming)
-      previous = group_by(&:name)
-      counts = incoming.map(&:name).tally
-      priority = each_with_index.to_h { |node, index| [node.name, index] }
+      key = ->(node) { [node.group, node.name] }
+      previous = group_by(&key)
+      counts = incoming.map(&key).tally
+      priority = each_with_index.to_h { |node, index| [key.call(node), index] }
       super
 
       map! do |node|
-        candidates = previous[node.name]
-        old = candidates&.one? && counts[node.name] == 1 ? candidates.first : nil
+        candidates = previous[key.call(node)]
+        old = candidates&.one? && counts[key.call(node)] == 1 ? candidates.first : nil
         unless node.same_approval?(old)
           node.last = nil
           node.stats = Oxidized::Node::Stats.new
@@ -146,7 +166,7 @@ module NetKeepOxidized
         node
       end
       pending, others = partition(&:nexted?)
-      replace(pending.sort_by { |node| priority.fetch(node.name) } + others)
+      replace(pending.sort_by { |node| priority.fetch(key.call(node)) } + others)
     end
   end
 

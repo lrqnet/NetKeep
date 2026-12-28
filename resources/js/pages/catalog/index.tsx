@@ -1,6 +1,7 @@
-import { Form, Head, Link, router } from '@inertiajs/react';
+import { Form, Head, router } from '@inertiajs/react';
 import { Building2, MapPin, Network, Plus, Tags, Trash2 } from 'lucide-react';
-import { useId } from 'react';
+import { Pager } from '@/components/pager';
+import { FormField } from '@/components/admin-form';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -85,12 +86,12 @@ export default function CatalogIndex({
                         }))}
                         fields={
                             <>
-                                <Field
+                                <FormField
                                     label={t('common.name')}
                                     name="name"
                                     required
                                 />
-                                <Field
+                                <FormField
                                     label={t('catalog.location')}
                                     name="location"
                                 />
@@ -110,7 +111,7 @@ export default function CatalogIndex({
                         }))}
                         fields={
                             <>
-                                <Field
+                                <FormField
                                     label={t('common.name')}
                                     name="name"
                                     required
@@ -138,12 +139,12 @@ export default function CatalogIndex({
                         }))}
                         fields={
                             <div className="grid grid-cols-[1fr_80px] gap-3">
-                                <Field
+                                <FormField
                                     label={t('common.name')}
                                     name="name"
                                     required
                                 />
-                                <Field
+                                <FormField
                                     label={t('catalog.color')}
                                     name="color"
                                     type="color"
@@ -164,12 +165,12 @@ export default function CatalogIndex({
                         }))}
                         fields={
                             <>
-                                <Field
+                                <FormField
                                     label={t('common.name')}
                                     name="name"
                                     required
                                 />
-                                <Field
+                                <FormField
                                     label={t('catalog.official_site')}
                                     name="website"
                                     type="url"
@@ -194,7 +195,7 @@ export default function CatalogIndex({
                         }))}
                         fields={
                             <>
-                                <Field
+                                <FormField
                                     label={t('devices.model')}
                                     name="name"
                                     required
@@ -223,7 +224,7 @@ export default function CatalogIndex({
                                         )}
                                     </select>
                                 </div>
-                                <Field
+                                <FormField
                                     label={t('catalog.suggested_driver')}
                                     name="oxidized_model"
                                     placeholder="ios, junos, routeros..."
@@ -316,46 +317,12 @@ function CatalogCard({
                         ))
                     )}
                 </div>
-                {pagination.last_page > 1 && (
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs text-muted-foreground">
-                            {t('common.page_of', {
-                                current: pagination.current_page,
-                                total: pagination.last_page,
-                            })}
-                        </span>
-                        <div className="flex gap-2">
-                            {pagination.prev_page_url ? (
-                                <Button asChild size="sm" variant="outline">
-                                    <Link
-                                        href={pagination.prev_page_url}
-                                        preserveScroll
-                                    >
-                                        {t('common.previous')}
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button size="sm" variant="outline" disabled>
-                                    {t('common.previous')}
-                                </Button>
-                            )}
-                            {pagination.next_page_url ? (
-                                <Button asChild size="sm" variant="outline">
-                                    <Link
-                                        href={pagination.next_page_url}
-                                        preserveScroll
-                                    >
-                                        {t('common.next')}
-                                    </Link>
-                                </Button>
-                            ) : (
-                                <Button size="sm" variant="outline" disabled>
-                                    {t('common.next')}
-                                </Button>
-                            )}
-                        </div>
-                    </div>
-                )}
+                <Pager
+                    page={pagination}
+                    className="gap-2"
+                    labelClassName="text-xs"
+                    preserveScroll
+                />
                 <Form
                     action="/catalog"
                     method="post"
@@ -392,18 +359,5 @@ function CatalogCard({
                 </Form>
             </CardContent>
         </Card>
-    );
-}
-
-function Field(props: React.ComponentProps<typeof Input> & { label: string }) {
-    const { label, ...inputProps } = props;
-    const generatedId = useId();
-    const id = inputProps.id ?? generatedId;
-
-    return (
-        <div className="space-y-1.5">
-            <Label htmlFor={id}>{label}</Label>
-            <Input {...inputProps} id={id} />
-        </div>
     );
 }

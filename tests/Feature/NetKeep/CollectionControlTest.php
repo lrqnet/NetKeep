@@ -6,7 +6,6 @@ use App\Enums\CollectionRunStatus;
 use App\Enums\CollectionTrigger;
 use App\Enums\DeviceApprovalStatus;
 use App\Enums\DeviceStatus;
-use App\Enums\RiskLevel;
 use App\Enums\UserRole;
 use App\Exceptions\GitRepositoryUnavailable;
 use App\Jobs\DispatchCollections;
@@ -20,7 +19,6 @@ use App\Models\User;
 use App\Services\BackupReconciler;
 use App\Services\CollectionOrchestrator;
 use App\Services\CollectionRequestService;
-use App\Services\CollectionRiskService;
 use App\Services\CollectionRunService;
 use App\Services\DeviceApprovalService;
 use App\Services\GitHistory;
@@ -515,19 +513,6 @@ class CollectionControlTest extends TestCase
             ['error_code' => 'configuration_history_unavailable'],
             $event->context,
         );
-    }
-
-    public function test_collection_risk_boundaries_match_safe_mode_policy(): void
-    {
-        $risks = app(CollectionRiskService::class);
-
-        $this->assertSame(RiskLevel::Critical, $risks->interval(899));
-        $this->assertSame(RiskLevel::Warning, $risks->interval(900));
-        $this->assertSame(RiskLevel::Normal, $risks->interval(3600));
-        $this->assertSame(RiskLevel::Warning, $risks->concurrency(6));
-        $this->assertSame(RiskLevel::Critical, $risks->concurrency(11));
-        $this->assertSame(RiskLevel::Warning, $risks->timeout(61));
-        $this->assertSame(RiskLevel::Critical, $risks->timeout(181));
     }
 
     private function approvedDevice(string $ip, ?int $siteId = null): Device

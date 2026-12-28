@@ -4,6 +4,67 @@ O NetKeep segue SemVer, detecta releases estáveis oficiais no máximo uma vez
 por hora e separa a consulta de versões da instalação. A detecção funciona sem
 socket Docker e sem depender do agente de atualização.
 
+## Atualização da v1.1.0 para a v1.2.0
+
+A v1.2.0 é instalada pelo painel a partir da v1.1.0, sem etapa no host. O
+manifesto assinado exige a v1.1.0 como origem mínima e mantém desativados a
+atualização automática e o rollback. Instalações na v1.0.13 precisam antes
+seguir a [transição para a v1.1.0](#atualização-da-v1013-para-a-v110).
+
+Antes de começar:
+
+- Faça e valide um backup externo criptografado.
+- Revise os modelos personalizados em Ruby bruto. O Oxidized 1.0.0 entrega a
+  saída em binário, e textos não ASCII em expressões regulares ou concatenações
+  precisam de literais binários, por exemplo `"é".b`. Os modelos guiados são
+  regenerados pela migração, sem nova aprovação dos equipamentos.
+- Quem usava "Lembrar de mim" precisará entrar novamente uma vez, porque a
+  duração passa para 30 dias.
+
+No painel, abra **Atualizações** como proprietário, clique em **Verificar
+agora** e confira a origem v1.1.0 e o destino v1.2.0. Clique em **Atualizar
+agora**, confirme a senha e acompanhe o snapshot, a validação, o download, a
+aplicação e o reinício. Ao final, a página mostra a v1.2.0 e deixa de oferecer
+a atualização.
+
+Para atualizar pelo terminal, verifique a assinatura antes de trocar o Compose.
+
+```bash
+(
+  set -euo pipefail
+  cd /opt/netkeep
+  base='https://github.com/lrqnet/NetKeep/releases/download/v1.2.0'
+  stage="$(mktemp -d ./.upgrade-XXXXXXXX)"
+  curl -fsSLo "$stage/compose.yaml" https://github.com/lrqnet/NetKeep/releases/download/v1.2.0/compose.yaml
+  curl -fsSLo "$stage/manifest.json" "$base/update-manifest.json"
+  curl -fsSLo "$stage/bundle.json" "$base/update-manifest.sigstore.json"
+  cosign verify-blob \
+    --certificate-identity='https://github.com/lrqnet/NetKeep/.github/workflows/release.yml@refs/tags/v1.2.0' \
+    --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
+    --bundle "$stage/bundle.json" "$stage/manifest.json"
+  digest="sha256:$(sha256sum "$stage/compose.yaml" | cut -d' ' -f1)"
+  jq -es --arg digest "$digest" 'length == 1 and (.[0] | .schema == 1 and .version == "1.2.0" and
+    .requires_host_steps == false and .compose_sha256 == $digest)' "$stage/manifest.json"
+  unset COMPOSE_FILE COMPOSE_PROFILES
+  export NETKEEP_IMAGE='' NETKEEP_OXIDIZED_IMAGE='' NETKEEP_UPDATER_IMAGE=''
+  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" config --quiet
+  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" --profile '*' config --images | sort -u > "$stage/images"
+  jq -r '.images[]' "$stage/manifest.json" | sort -u > "$stage/signed-images"
+  diff -u "$stage/signed-images" "$stage/images"
+  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" pull
+  cp -p compose.yaml "$stage/compose.previous.yaml"
+  docker compose --project-directory "$PWD" -f compose.yaml stop scheduler worker backup-worker notification-worker oxidized sandbox app
+  mv "$stage/compose.yaml" compose.yaml
+  docker compose --project-directory "$PWD" -f compose.yaml up -d --wait
+  docker compose --project-directory "$PWD" -f compose.yaml ps --all
+)
+```
+
+Um retorno manual à v1.1.0 depois das migrações tem limitações. Usuários e
+organização em francês veem a interface em inglês, e os modelos guiados com
+texto não ASCII precisam ser publicados de novo no motor 0.38.1. Prefira o
+[guia de restauração](RESTORE.md) com o backup feito antes da atualização.
+
 ## Atualização da v1.0.13 para a v1.1.0
 
 O administrador do host pode preparar o updater para o proprietário concluir

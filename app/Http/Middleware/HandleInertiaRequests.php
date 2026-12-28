@@ -66,7 +66,8 @@ class HandleInertiaRequests extends Middleware
                 'version' => $version,
                 'source_url' => $sourceUrl,
                 'source_version_url' => "{$sourceUrl}/tree/{$sourceRef}",
-                'update' => $request->user()?->role === UserRole::Owner
+                // Resolved only when the response includes it, not for partial reloads that omit it.
+                'update' => fn (): ?array => $request->user()?->role === UserRole::Owner
                     ? $this->updateSummary()
                     : null,
             ],

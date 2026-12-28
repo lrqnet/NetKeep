@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Services\AccountMailTransport;
 use App\Services\AuditLogger;
+use App\Services\CanonicalUrlService;
 use App\Services\ProviderMail;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Failed;
@@ -14,6 +15,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use Illuminate\Queue\Worker;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -29,7 +31,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->scoped(CanonicalUrlService::class);
     }
 
     /**
@@ -37,6 +39,11 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Workers restart through their supervisor loop and container restarts, never queue:restart or queue:pause.
+        // Disabling both signals avoids two cache reads per idle polling cycle in each worker.
+        Worker::$restartable = false;
+        Worker::$pausable = false;
+
         foreach (array_keys(ProviderMail::ENDPOINTS) as $provider) {
             Mail::extend($provider, static fn () => new AccountMailTransport(
                 app(ProviderMail::class), $provider, (string) config("services.{$provider}.key")

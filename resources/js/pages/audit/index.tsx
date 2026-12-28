@@ -1,8 +1,8 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { FileClock, ShieldCheck } from 'lucide-react';
+import { Pager } from '@/components/pager';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { isTranslationKey, useI18n } from '@/i18n';
 
@@ -107,56 +107,7 @@ export default function AuditIndex({ events }: { events: Paginator }) {
                                 ))}
                             </div>
                         )}
-                        {events.last_page > 1 && (
-                            <div className="flex items-center justify-between border-t px-6 py-4">
-                                <span className="text-sm text-muted-foreground">
-                                    {t('common.page_of', {
-                                        current: events.current_page,
-                                        total: events.last_page,
-                                    })}
-                                </span>
-                                <div className="flex gap-2">
-                                    {events.prev_page_url ? (
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            size="sm"
-                                        >
-                                            <Link href={events.prev_page_url}>
-                                                {t('common.previous')}
-                                            </Link>
-                                        </Button>
-                                    ) : (
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            disabled
-                                        >
-                                            {t('common.previous')}
-                                        </Button>
-                                    )}
-                                    {events.next_page_url ? (
-                                        <Button
-                                            asChild
-                                            variant="outline"
-                                            size="sm"
-                                        >
-                                            <Link href={events.next_page_url}>
-                                                {t('common.next')}
-                                            </Link>
-                                        </Button>
-                                    ) : (
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            disabled
-                                        >
-                                            {t('common.next')}
-                                        </Button>
-                                    )}
-                                </div>
-                            </div>
-                        )}
+                        <Pager page={events} className="border-t px-6 py-4" />
                     </CardContent>
                 </Card>
             </div>

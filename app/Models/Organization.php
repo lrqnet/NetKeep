@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\CanonicalUrlService;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -16,6 +17,13 @@ use Illuminate\Database\Eloquent\Model;
 class Organization extends Model
 {
     protected $guarded = [];
+
+    protected static function booted(): void
+    {
+        // The canonical URL is cached for the current request or job.
+        static::saved(fn () => app(CanonicalUrlService::class)->forget());
+        static::deleted(fn () => app(CanonicalUrlService::class)->forget());
+    }
 
     protected function casts(): array
     {

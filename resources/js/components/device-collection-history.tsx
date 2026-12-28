@@ -365,7 +365,6 @@ export function DeviceCollectionHistory({
                                     'scheduled',
                                     'retry',
                                     'diagnostic',
-                                    'model_test',
                                 ]}
                                 text={(value) =>
                                     value

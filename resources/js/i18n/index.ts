@@ -12,12 +12,14 @@ const htmlLocales: Record<LocaleCode, string> = {
     en: 'en',
     pt_BR: 'pt-BR',
     es: 'es',
+    fr: 'fr',
 };
 
 const intlLocales: Record<LocaleCode, string> = {
     en: 'en-US',
     pt_BR: 'pt-BR',
     es: 'es-419',
+    fr: 'fr-FR',
 };
 
 const localeFromDocument = (): LocaleCode => {
@@ -33,6 +35,10 @@ const localeFromDocument = (): LocaleCode => {
 
     if (htmlLocale.startsWith('es')) {
         return 'es';
+    }
+
+    if (htmlLocale.startsWith('fr')) {
+        return 'fr';
     }
 
     return 'en';

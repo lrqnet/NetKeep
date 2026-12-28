@@ -1,4 +1,4 @@
-export const localeCodes = ['en', 'pt_BR', 'es'] as const;
+export const localeCodes = ['en', 'pt_BR', 'es', 'fr'] as const;
 
 export type LocaleCode = (typeof localeCodes)[number];
 export type LocalizedMessage = Record<LocaleCode, string>;

@@ -1,13 +1,13 @@
 {
-    "version": "1.1.0",
-    "minimum_source_version": "1.0.13",
+    "version": "1.2.0",
+    "minimum_source_version": "1.1.0",
     "manual_source_majors": [
         1
     ],
     "automatic_eligible": false,
     "rollback_safe": false,
-    "requires_host_steps": true,
-    "estimated_downtime_seconds": 900,
-    "validation_report_sha256": "75262c03d4eac1599f07d06ddefd15c53bfb61435679f1145caebf67430a8ef7",
-    "validated_source_version": "1.0.13"
+    "requires_host_steps": false,
+    "estimated_downtime_seconds": 300,
+    "validation_report_sha256": "5df40684da336d7a5d779d912a31376ec8c8d842fe0227d9b77575b7068b28f4",
+    "validated_source_version": "1.1.0"
 }

@@ -18,6 +18,20 @@ export async function exerciseUpdateFeedback(
     await page.getByRole('button', { name: 'Update now' }).click();
     await page.getByRole('dialog').getByRole('checkbox').check();
     await page.getByLabel('Confirm your password').fill('NetKeep-E2E-2026!');
+    // Axe measures contrast against the rendered colors, so wait until the dialog fade-in ends.
+    // Infinite animations, such as spinners, never finish and are skipped.
+    await page.evaluate(() =>
+        Promise.all(
+            document
+                .getAnimations()
+                .filter(
+                    (animation) =>
+                        animation.effect?.getComputedTiming().endTime !==
+                        Infinity,
+                )
+                .map((animation) => animation.finished),
+        ),
+    );
 
     const accessibility = await new AxeBuilder({ page })
         .include('[role="dialog"]')

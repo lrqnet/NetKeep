@@ -6,14 +6,19 @@ import {
     ShieldCheck,
     ShieldX,
 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
+import {
+    DeviceAssignmentFields,
+    SuggestedField,
+    TransportSelect,
+} from '@/components/device-fields';
+import { FormField } from '@/components/admin-form';
+import { intervalRisk, timeoutRisk } from '@/components/collection-risk';
 import { DeviceCollectionHistory } from '@/components/device-collection-history';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useI18n } from '@/i18n';
 import { PanosLabProbe } from './panos-lab-probe';
@@ -76,10 +81,8 @@ export default function EditDevice({
     const [interval, setIntervalValue] = useState(device.backup_interval);
     const [timeout, setTimeoutValue] = useState(device.timeout);
     const [activeTab, setActiveTab] = useState<DeviceTab>(initialTab);
-    const intervalRisk =
-        interval < 900 ? 'critical' : interval < 3600 ? 'warning' : 'normal';
-    const timeoutRisk =
-        timeout > 180 ? 'critical' : timeout > 60 ? 'warning' : 'normal';
+    const intervalLevel = intervalRisk(interval);
+    const timeoutLevel = timeoutRisk(timeout);
     const selectTab = (tab: DeviceTab): void => {
         setActiveTab(tab);
         const url = new URL(window.location.href);
@@ -184,7 +187,7 @@ export default function EditDevice({
                                         <Badge variant="outline">
                                             {t('devices.backup_interval')}:{' '}
                                             {t(
-                                                `risk.${intervalRisk}` as Parameters<
+                                                `risk.${intervalLevel}` as Parameters<
                                                     typeof t
                                                 >[0],
                                             )}
@@ -192,7 +195,7 @@ export default function EditDevice({
                                         <Badge variant="outline">
                                             {t('devices.timeout')}:{' '}
                                             {t(
-                                                `risk.${timeoutRisk}` as Parameters<
+                                                `risk.${timeoutLevel}` as Parameters<
                                                     typeof t
                                                 >[0],
                                             )}
@@ -278,14 +281,14 @@ export default function EditDevice({
                                     >
                                         {({ processing, errors }) => (
                                             <>
-                                                <Field
+                                                <FormField
                                                     label={t('common.name')}
                                                     name="name"
                                                     defaultValue={device.name}
                                                     error={errors.name}
                                                     required
                                                 />
-                                                <Field
+                                                <FormField
                                                     label={t(
                                                         'devices.hostname',
                                                     )}
@@ -295,7 +298,7 @@ export default function EditDevice({
                                                     }
                                                     error={errors.hostname}
                                                 />
-                                                <Field
+                                                <FormField
                                                     label={t(
                                                         'devices.ip_address',
                                                     )}
@@ -307,7 +310,7 @@ export default function EditDevice({
                                                     required
                                                 />
                                                 <div className="grid grid-cols-2 gap-3">
-                                                    <Field
+                                                    <FormField
                                                         label={t(
                                                             'devices.port',
                                                         )}
@@ -319,76 +322,44 @@ export default function EditDevice({
                                                         error={errors.port}
                                                         required
                                                     />
-                                                    <Select
-                                                        label={t(
-                                                            'devices.transport',
-                                                        )}
-                                                        name="transport"
+                                                    <TransportSelect
                                                         value={device.transport}
-                                                        options={[
-                                                            ['ssh', 'SSH'],
-                                                            ...(options.telnetEnabled ||
-                                                            device.transport ===
-                                                                'telnet'
-                                                                ? [
-                                                                      [
-                                                                          'telnet',
-                                                                          'Telnet',
-                                                                      ],
-                                                                  ]
-                                                                : []),
-                                                        ]}
+                                                        telnetEnabled={
+                                                            options.telnetEnabled
+                                                        }
                                                     />
                                                 </div>
-                                                <Field
+                                                <SuggestedField
                                                     label={t(
                                                         'devices.manufacturer',
                                                     )}
                                                     name="manufacturer"
-                                                    list="edit-manufacturers"
                                                     defaultValue={
                                                         device.manufacturer ??
                                                         ''
                                                     }
-                                                />
-                                                <datalist id="edit-manufacturers">
-                                                    {options.manufacturers.map(
-                                                        (manufacturer) => (
-                                                            <option
-                                                                key={
-                                                                    manufacturer.id
-                                                                }
-                                                                value={
-                                                                    manufacturer.name
-                                                                }
-                                                            />
-                                                        ),
+                                                    suggestions={options.manufacturers.map(
+                                                        (item) => ({
+                                                            value: item.name,
+                                                        }),
                                                     )}
-                                                </datalist>
-                                                <Field
+                                                />
+                                                <SuggestedField
                                                     label={t(
                                                         'devices.hardware_model',
                                                     )}
                                                     name="hardware_model"
-                                                    list="edit-models"
                                                     defaultValue={
                                                         device.hardware_model ??
                                                         ''
                                                     }
-                                                />
-                                                <datalist id="edit-models">
-                                                    {options.hardwareModels.map(
-                                                        (model) => (
-                                                            <option
-                                                                key={model.id}
-                                                                value={
-                                                                    model.name
-                                                                }
-                                                            />
-                                                        ),
+                                                    suggestions={options.hardwareModels.map(
+                                                        (item) => ({
+                                                            value: item.name,
+                                                        }),
                                                     )}
-                                                </datalist>
-                                                <Field
+                                                />
+                                                <SuggestedField
                                                     label={t(
                                                         'devices.oxidized_driver',
                                                     )}
@@ -396,81 +367,23 @@ export default function EditDevice({
                                                     defaultValue={
                                                         device.oxidized_model
                                                     }
-                                                    list="edit-oxidized-models"
                                                     error={
                                                         errors.oxidized_model
                                                     }
                                                     required
-                                                />
-                                                <datalist id="edit-oxidized-models">
-                                                    {options.oxidizedModels.map(
-                                                        (model) => (
-                                                            <option
-                                                                key={model}
-                                                                value={model}
-                                                            />
-                                                        ),
+                                                    suggestions={options.oxidizedModels.map(
+                                                        (value) => ({ value }),
                                                     )}
-                                                </datalist>
-                                                <Select
-                                                    label={t(
+                                                />
+                                                <DeviceAssignmentFields
+                                                    options={options}
+                                                    device={device}
+                                                    credentialLabel={t(
                                                         'devices.credential_profile',
                                                     )}
-                                                    name="credential_profile_id"
-                                                    value={
-                                                        device.credential_profile_id
-                                                            ? String(
-                                                                  device.credential_profile_id,
-                                                              )
-                                                            : ''
-                                                    }
-                                                    empty={t(
-                                                        'devices.no_profile',
-                                                    )}
-                                                    options={options.credentials.map(
-                                                        (item) => [
-                                                            String(item.id),
-                                                            item.name,
-                                                        ],
-                                                    )}
+                                                    pairClassName="contents"
                                                 />
-                                                <Select
-                                                    label={t('devices.group')}
-                                                    name="device_group_id"
-                                                    value={
-                                                        device.device_group_id
-                                                            ? String(
-                                                                  device.device_group_id,
-                                                              )
-                                                            : ''
-                                                    }
-                                                    empty="default"
-                                                    options={options.groups.map(
-                                                        (item) => [
-                                                            String(item.id),
-                                                            item.name,
-                                                        ],
-                                                    )}
-                                                />
-                                                <Select
-                                                    label={t('devices.site')}
-                                                    name="site_id"
-                                                    value={
-                                                        device.site_id
-                                                            ? String(
-                                                                  device.site_id,
-                                                              )
-                                                            : ''
-                                                    }
-                                                    empty={t('devices.no_site')}
-                                                    options={options.sites.map(
-                                                        (item) => [
-                                                            String(item.id),
-                                                            item.name,
-                                                        ],
-                                                    )}
-                                                />
-                                                <Field
+                                                <FormField
                                                     label={t(
                                                         'devices.specific_username',
                                                     )}
@@ -480,7 +393,7 @@ export default function EditDevice({
                                                         ''
                                                     }
                                                 />
-                                                <Field
+                                                <FormField
                                                     label={
                                                         device.has_password_override
                                                             ? t(
@@ -494,7 +407,7 @@ export default function EditDevice({
                                                     type="password"
                                                     autoComplete="new-password"
                                                 />
-                                                <Field
+                                                <FormField
                                                     label={
                                                         device.has_enable_secret_override
                                                             ? t(
@@ -508,7 +421,7 @@ export default function EditDevice({
                                                     type="password"
                                                     autoComplete="new-password"
                                                 />
-                                                <Field
+                                                <FormField
                                                     label={t(
                                                         'devices.backup_interval',
                                                     )}
@@ -528,7 +441,7 @@ export default function EditDevice({
                                                     }
                                                     required
                                                 />
-                                                <Field
+                                                <FormField
                                                     label={t('devices.timeout')}
                                                     name="timeout"
                                                     type="number"
@@ -546,7 +459,7 @@ export default function EditDevice({
                                                     }
                                                     required
                                                 />
-                                                <Field
+                                                <FormField
                                                     label={t(
                                                         'devices.comma_tags',
                                                     )}
@@ -618,70 +531,5 @@ export default function EditDevice({
                 )}
             </div>
         </>
-    );
-}
-
-function Field({
-    label,
-    error,
-    ...props
-}: React.ComponentProps<typeof Input> & {
-    label: string;
-    error?: string;
-}) {
-    const generatedId = useId();
-    const id = props.id ?? `device-field-${generatedId}`;
-    const errorId = error ? `${id}-error` : undefined;
-
-    return (
-        <div className="space-y-1.5">
-            <Label htmlFor={id}>{label}</Label>
-            <Input
-                {...props}
-                id={id}
-                aria-describedby={errorId ?? props['aria-describedby']}
-                aria-invalid={error ? true : props['aria-invalid']}
-            />
-            {error && (
-                <p id={errorId} className="text-xs text-destructive">
-                    {error}
-                </p>
-            )}
-        </div>
-    );
-}
-
-function Select({
-    label,
-    name,
-    value,
-    options,
-    empty,
-}: {
-    label: string;
-    name: string;
-    value?: string;
-    options: string[][];
-    empty?: string;
-}) {
-    const id = useId();
-
-    return (
-        <div className="space-y-1.5">
-            <Label htmlFor={id}>{label}</Label>
-            <select
-                id={id}
-                name={name}
-                defaultValue={value}
-                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            >
-                {empty && <option value="">{empty}</option>}
-                {options.map(([optionValue, text]) => (
-                    <option key={optionValue} value={optionValue}>
-                        {text}
-                    </option>
-                ))}
-            </select>
-        </div>
     );
 }

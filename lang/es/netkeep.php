@@ -2,14 +2,7 @@
 
 return [
     'setup' => [
-        'completed' => 'Configuración inicial completada correctamente.',
         'invalid_installation_token' => 'El token de instalación del servidor no es válido o ya fue utilizado.',
-    ],
-    'roles' => [
-        'owner' => 'Propietario',
-        'admin' => 'Administrador',
-        'operator' => 'Operador',
-        'viewer' => 'Lector',
     ],
     'users' => [
         'reset_requested' => 'Si la cuenta está activa y el correo está disponible, recibirás un enlace de recuperación.',
@@ -42,10 +35,8 @@ return [
         'created' => 'Equipo agregado.',
         'updated' => 'Equipo actualizado.',
         'deleted' => 'Equipo desactivado. Su historial fue conservado.',
-        'disabled' => 'El equipo está desactivado.',
         'collection_queued' => 'Recolección agregada a la cola.',
         'collection_force_queued' => 'Recolección forzada agregada a la cola. La aceptación del riesgo fue auditada.',
-        'collection_rejected' => 'Oxidized no aceptó la recolección.',
         'collection_cooldown' => 'Una recolección manual está en espera hasta :time.',
         'collection_requires_approval' => 'Este equipo debe aprobarse y activarse antes de la recolección.',
         'collection_approval_invalidated' => 'La aprobación técnica cambió. Revisa y aprueba el equipo nuevamente.',
@@ -146,7 +137,6 @@ return [
     ],
     'updates' => [
         'policy_saved' => 'Política de actualización guardada.',
-        'none_available' => 'No hay una actualización compatible disponible.',
         'queued' => 'El respaldo previo y la actualización se agregaron a la cola.',
         'check_queued' => 'La verificación de actualización se agregó a la cola.',
         'already_running' => 'Ya hay otra operación de actualización en curso.',
@@ -172,7 +162,6 @@ return [
         'updated' => 'Configuración del sistema actualizada.',
         'canonical_url_origin_only' => 'La URL canónica debe contener solo esquema, host y puerto opcional.',
         'canonical_tls_failed' => 'No se pudo aplicar la configuración HTTPS de forma segura. Se conservó la configuración anterior.',
-        'canonical_url_changed' => 'La URL canónica cambió. Las sesiones y passkeys fueron revocadas.',
         'engine_security_failed' => 'Oxidized no aceptó los límites seguros de recolección. Se conservó la configuración anterior.',
     ],
     'profile' => ['updated' => 'Perfil actualizado.'],
@@ -189,8 +178,6 @@ return [
         'overdue' => 'La recolección del equipo :device está atrasada.',
         'backup_completed' => 'Respaldo cifrado completado para :destination.',
         'backup_failed' => 'Falló el respaldo cifrado.',
-        'update_started' => 'La actualización de NetKeep comenzó.',
-        'update_failed' => 'Falló la actualización de NetKeep.',
         'update_available' => 'NetKeep :version está disponible. La versión instalada es :current_version.',
         'device_recovered' => 'El equipo :device se recuperó.',
         'device_failed' => 'Falló la recolección del equipo :device.',

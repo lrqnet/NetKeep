@@ -6,8 +6,6 @@ import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { login } from '@/routes';
-import { email } from '@/routes/password';
 import { useI18n } from '@/i18n';
 
 export default function ForgotPassword({
@@ -38,7 +36,7 @@ export default function ForgotPassword({
                         {t('auth.mail_unavailable')}
                     </p>
                 )}
-                <Form {...email.form()}>
+                <Form action="/forgot-password" method="post">
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
@@ -73,7 +71,7 @@ export default function ForgotPassword({
 
                 <div className="space-x-1 text-center text-sm text-muted-foreground">
                     <span>{t('auth.or_return_to')}</span>
-                    <TextLink href={login()}>{t('auth.sign_in')}</TextLink>
+                    <TextLink href="/login">{t('auth.sign_in')}</TextLink>
                 </div>
             </div>
         </>

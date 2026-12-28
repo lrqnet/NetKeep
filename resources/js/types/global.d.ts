@@ -12,9 +12,9 @@ declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
             name: string;
-            locale: 'pt_BR' | 'en' | 'es';
+            locale: 'pt_BR' | 'en' | 'es' | 'fr';
             availableLocales: Array<{
-                value: 'pt_BR' | 'en' | 'es';
+                value: 'pt_BR' | 'en' | 'es' | 'fr';
                 label: string;
                 html: string;
                 intl: string;
@@ -23,7 +23,7 @@ declare module '@inertiajs/core' {
             organization: {
                 name: string;
                 logo_path: string | null;
-                locale: 'pt_BR' | 'en' | 'es';
+                locale: 'pt_BR' | 'en' | 'es' | 'fr';
                 timezone: string;
                 domain: string | null;
             } | null;

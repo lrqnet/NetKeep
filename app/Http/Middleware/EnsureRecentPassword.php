@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\RecentPassword;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -10,8 +11,7 @@ class EnsureRecentPassword
 {
     public function handle(Request $request, Closure $next, int $minutes = 5): Response
     {
-        $confirmedAt = (int) $request->session()->get('auth.password_confirmed_at', 0);
-        if ($confirmedAt >= now()->subMinutes($minutes)->timestamp) {
+        if (RecentPassword::confirmed($request, $minutes)) {
             return $next($request);
         }
 

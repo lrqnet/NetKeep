@@ -28,7 +28,6 @@ return [
         'string' => 'The :attribute field must be at least :min characters.',
     ],
     'not_in' => 'The selected :attribute is invalid.',
-    'nullable' => 'The :attribute field may be null.',
     'password' => ['letters' => 'The :attribute must contain at least one letter.', 'mixed' => 'The :attribute must contain at least one uppercase and one lowercase letter.', 'numbers' => 'The :attribute must contain at least one number.', 'symbols' => 'The :attribute must contain at least one symbol.', 'uncompromised' => 'The given :attribute has appeared in a data leak. Please choose a different :attribute.'],
     'regex' => 'The :attribute field format is invalid.',
     'required' => 'The :attribute field is required.',

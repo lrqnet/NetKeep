@@ -8,6 +8,7 @@ import {
     Rocket,
 } from 'lucide-react';
 import { useId } from 'react';
+import { FormField } from '@/components/admin-form';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -323,7 +324,7 @@ export default function ModelsIndex({
                         </CardHeader>
                         <CardContent>
                             <form onSubmit={submit} className="space-y-4">
-                                <Field
+                                <FormField
                                     label={t('common.name')}
                                     value={form.data.name}
                                     onChange={(event) =>
@@ -335,7 +336,7 @@ export default function ModelsIndex({
                                     error={form.errors.name}
                                     required
                                 />
-                                <Field
+                                <FormField
                                     label={t('models.identifier')}
                                     value={form.data.slug}
                                     onChange={(event) =>
@@ -443,7 +444,7 @@ export default function ModelsIndex({
                                                 </p>
                                             )}
                                         </div>
-                                        <Field
+                                        <FormField
                                             label={t(
                                                 'models.prompt_expression',
                                             )}
@@ -456,7 +457,7 @@ export default function ModelsIndex({
                                                 })
                                             }
                                         />
-                                        <Field
+                                        <FormField
                                             label={t('models.comment_prefix')}
                                             value={form.data.definition.comment}
                                             onChange={(event) =>
@@ -714,25 +715,6 @@ function SelectField({
                     </option>
                 ))}
             </select>
-        </div>
-    );
-}
-
-function Field({
-    label,
-    error,
-    ...props
-}: React.ComponentProps<typeof Input> & {
-    label: string;
-    error?: string;
-}) {
-    const id = useId();
-
-    return (
-        <div className="space-y-1.5">
-            <Label htmlFor={id}>{label}</Label>
-            <Input {...props} id={id} />
-            {error && <p className="text-xs text-destructive">{error}</p>}
         </div>
     );
 }

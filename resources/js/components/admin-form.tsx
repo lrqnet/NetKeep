@@ -69,6 +69,7 @@ export function NativeSelect({
     label,
     name,
     options,
+    empty,
     error,
     id: providedId,
     ...props
@@ -76,6 +77,7 @@ export function NativeSelect({
     label: string;
     name: string;
     options: Array<[string, string]>;
+    empty?: string;
     error?: string;
 }) {
     const generatedId = useId();
@@ -97,6 +99,7 @@ export function NativeSelect({
                 }
                 className="h-9 w-full rounded-md border bg-background px-3 text-sm"
             >
+                {empty !== undefined && <option value="">{empty}</option>}
                 {options.map(([value, text]) => (
                     <option key={value} value={value}>
                         {text}

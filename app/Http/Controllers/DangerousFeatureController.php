@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\DangerousFeature;
 use App\Services\AuditLogger;
 use App\Services\DangerousFeatureService;
+use App\Support\RecentPassword;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -27,10 +28,7 @@ class DangerousFeatureController extends Controller
             ],
         ]);
         if ($data['enabled']) {
-            abort_unless(
-                (int) $request->session()->get('auth.password_confirmed_at', 0) >= now()->subMinutes(5)->timestamp,
-                423,
-            );
+            RecentPassword::require($request);
         }
 
         $organization = $dangerous->set($feature, (bool) $data['enabled'], $request->user());

@@ -189,7 +189,7 @@ class ReleaseDiscoveryService
     private function manifest(array $assets): array
     {
         $asset = $assets['update-manifest.json'] ?? null;
-        if (! is_array($asset) || ! $this->trustedAssetUrl($asset['url'] ?? null) || (int) ($asset['size'] ?? 0) > 1048576) {
+        if (! is_array($asset) || ! ReleaseVersion::trustedAssetUrl($asset['url'] ?? null) || (int) ($asset['size'] ?? 0) > 1048576) {
             return [];
         }
 
@@ -225,12 +225,6 @@ class ReleaseDiscoveryService
             && is_array($majors)
             && array_is_list($majors)
             && in_array(ReleaseVersion::major($current), $majors, true);
-    }
-
-    private function trustedAssetUrl(mixed $url): bool
-    {
-        return is_string($url)
-            && preg_match('#^https://github\.com/lrqnet/NetKeep/releases/download/v\d+\.\d+\.\d+/[A-Za-z0-9._-]+$#', $url) === 1;
     }
 
     private function clearCandidate(UpdateReleaseState $state, ?string $etag): void

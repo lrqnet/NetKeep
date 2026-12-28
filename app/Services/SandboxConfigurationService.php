@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\AtomicFile;
 use Illuminate\Support\Facades\File;
 use RuntimeException;
 
@@ -39,31 +40,18 @@ class SandboxConfigurationService
             throw new RuntimeException('sandbox_config_invalid');
         }
 
-        $this->atomicWrite($target, implode("\n", $lines));
+        AtomicFile::write($target, implode("\n", $lines), 'sandbox_config_write_failed');
 
         return $previous;
     }
 
     public function restore(string $content): void
     {
-        $this->atomicWrite($this->target(), $content);
+        AtomicFile::write($this->target(), $content, 'sandbox_config_write_failed');
     }
 
     private function target(): string
     {
         return rtrim((string) config('netkeep.sandbox.config_path'), '/').'/config';
-    }
-
-    private function atomicWrite(string $target, string $content): void
-    {
-        $temporary = $target.'.'.bin2hex(random_bytes(8)).'.tmp';
-        if (File::put($temporary, $content, true) === false) {
-            throw new RuntimeException('sandbox_config_write_failed');
-        }
-        chmod($temporary, 0640);
-        if (! rename($temporary, $target)) {
-            @unlink($temporary);
-            throw new RuntimeException('sandbox_config_write_failed');
-        }
     }
 }

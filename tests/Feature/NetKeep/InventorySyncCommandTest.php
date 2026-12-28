@@ -26,6 +26,11 @@ class InventorySyncCommandTest extends TestCase
         $this->assertTrue($event->runInBackground);
         $this->assertTrue($event->onOneServer);
         $this->assertFalse($event->runsInMaintenanceMode());
+        // Without an enabled source the scheduler does not start the command.
+        $this->assertFalse($event->filtersPass($this->app));
+        $source = InventorySource::query()->create(['type' => 'netbox', 'name' => 'Disabled', 'base_url' => 'http://10.0.0.1', 'token' => 'secret', 'sync_interval' => 900, 'enabled' => false]);
+        $this->assertFalse($event->filtersPass($this->app));
+        $source->update(['enabled' => true]);
         $this->assertTrue($event->filtersPass($this->app));
         $this->assertFalse($event->shouldSkipDueToOverlapping());
         try {

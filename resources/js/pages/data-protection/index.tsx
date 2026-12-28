@@ -188,8 +188,6 @@ export default function DataProtectionIndex({
 
 function GoogleDriveDestinationForm({ callbackUrl }: { callbackUrl?: string }) {
     const { t } = useI18n();
-    const [encryptionMode, setEncryptionMode] =
-        useState<EncryptionMode>('password');
 
     return (
         <Card className="min-w-0 gap-4 border-dashed py-5">
@@ -239,47 +237,7 @@ function GoogleDriveDestinationForm({ callbackUrl }: { callbackUrl?: string }) {
                                 required
                                 error={errors.client_secret}
                             />
-                            <NativeSelect
-                                label={t('data_protection.recovery')}
-                                name="encryption_mode"
-                                value={encryptionMode}
-                                onChange={(event) =>
-                                    setEncryptionMode(
-                                        event.target.value as EncryptionMode,
-                                    )
-                                }
-                                options={[
-                                    [
-                                        'password',
-                                        t('data_protection.recovery_password'),
-                                    ],
-                                    ['keyfile', t('data_protection.age_key')],
-                                ]}
-                                error={errors.encryption_mode}
-                            />
-                            {encryptionMode === 'password' ? (
-                                <FormField
-                                    label={t(
-                                        'data_protection.recovery_password_min',
-                                    )}
-                                    name="password"
-                                    type="password"
-                                    minLength={16}
-                                    maxLength={10000}
-                                    autoComplete="new-password"
-                                    required
-                                    error={errors.password}
-                                />
-                            ) : (
-                                <FormField
-                                    label={t('data_protection.age_recipient')}
-                                    name="recipient"
-                                    placeholder="age1..."
-                                    maxLength={62}
-                                    required
-                                    error={errors.recipient}
-                                />
-                            )}
+                            <EncryptionFields errors={errors} />
                             <Button className="w-full" disabled={processing}>
                                 {processing && <Spinner />}
                                 {t('data_protection.google_connect')}
@@ -517,8 +475,6 @@ function DestinationCard({ destination }: { destination: BackupDestination }) {
 
 function S3DestinationForm() {
     const { t } = useI18n();
-    const [encryptionMode, setEncryptionMode] =
-        useState<EncryptionMode>('password');
 
     return (
         <Card className="min-w-0 gap-4 border-dashed py-5">
@@ -577,47 +533,7 @@ function S3DestinationForm() {
                                 autoComplete="new-password"
                                 error={errors['config.secret']}
                             />
-                            <NativeSelect
-                                label={t('data_protection.recovery')}
-                                name="config[encryption_mode]"
-                                value={encryptionMode}
-                                onChange={(event) =>
-                                    setEncryptionMode(
-                                        event.target.value as EncryptionMode,
-                                    )
-                                }
-                                options={[
-                                    [
-                                        'password',
-                                        t('data_protection.recovery_password'),
-                                    ],
-                                    ['keyfile', t('data_protection.age_key')],
-                                ]}
-                                error={errors['config.encryption_mode']}
-                            />
-                            {encryptionMode === 'password' ? (
-                                <FormField
-                                    label={t(
-                                        'data_protection.recovery_password_min',
-                                    )}
-                                    name="config[password]"
-                                    type="password"
-                                    minLength={16}
-                                    maxLength={10000}
-                                    required
-                                    autoComplete="new-password"
-                                    error={errors['config.password']}
-                                />
-                            ) : (
-                                <FormField
-                                    label={t('data_protection.age_recipient')}
-                                    name="config[recipient]"
-                                    placeholder="age1..."
-                                    maxLength={62}
-                                    required
-                                    error={errors['config.recipient']}
-                                />
-                            )}
+                            <EncryptionFields prefix="config" errors={errors} />
                             <Button className="w-full" disabled={processing}>
                                 {processing && <Spinner />}
                                 {t('data_protection.save_destination')}
@@ -816,6 +732,59 @@ function LocalDestinationForm() {
                 </Form>
             </CardContent>
         </Card>
+    );
+}
+
+function EncryptionFields({
+    prefix,
+    errors,
+}: {
+    prefix?: string;
+    errors: Partial<Record<string, string>>;
+}) {
+    const { t } = useI18n();
+    const [mode, setMode] = useState<EncryptionMode>('password');
+    const name = (field: string) => (prefix ? `${prefix}[${field}]` : field);
+    const error = (field: string) =>
+        errors[prefix ? `${prefix}.${field}` : field];
+
+    return (
+        <>
+            <NativeSelect
+                label={t('data_protection.recovery')}
+                name={name('encryption_mode')}
+                value={mode}
+                onChange={(event) =>
+                    setMode(event.target.value as EncryptionMode)
+                }
+                options={[
+                    ['password', t('data_protection.recovery_password')],
+                    ['keyfile', t('data_protection.age_key')],
+                ]}
+                error={error('encryption_mode')}
+            />
+            {mode === 'password' ? (
+                <FormField
+                    label={t('data_protection.recovery_password_min')}
+                    name={name('password')}
+                    type="password"
+                    minLength={16}
+                    maxLength={10000}
+                    autoComplete="new-password"
+                    required
+                    error={error('password')}
+                />
+            ) : (
+                <FormField
+                    label={t('data_protection.age_recipient')}
+                    name={name('recipient')}
+                    placeholder="age1..."
+                    maxLength={62}
+                    required
+                    error={error('recipient')}
+                />
+            )}
+        </>
     );
 }
 

@@ -2,7 +2,6 @@ import { Head } from '@inertiajs/react';
 import AppearanceTabs from '@/components/appearance-tabs';
 import Heading from '@/components/heading';
 import { useI18n } from '@/i18n';
-import { edit as editAppearance } from '@/routes/appearance';
 
 export default function Appearance() {
     const { t } = useI18n();
@@ -29,7 +28,7 @@ Appearance.layout = {
     breadcrumbs: [
         {
             title: 'appearance.title',
-            href: editAppearance(),
+            href: '/settings/appearance',
         },
     ],
 };

@@ -35,10 +35,7 @@ class UserController extends Controller
                 'id', 'name', 'email', 'role', 'locale', 'is_active', 'last_login_at', 'created_at',
             ])->withQueryString(),
             'filters' => ['search' => $search],
-            'roles' => collect(UserRole::cases())->map(fn (UserRole $role): array => [
-                'value' => $role->value,
-                'label' => __("netkeep.roles.{$role->value}"),
-            ]),
+            'roles' => collect(UserRole::cases())->map(fn (UserRole $role): array => ['value' => $role->value]),
             'mailAvailable' => $mail->available(),
             'mailTransport' => $mail->available() ? config('mail.default') : null,
         ]);
@@ -118,10 +115,15 @@ class UserController extends Controller
 
         $oldEmail = $user->email;
         $user->update($data);
+        $emailChanged = ! hash_equals($oldEmail, $user->email);
         if (! $user->is_active) {
             $sessions->all($user);
+        } elseif ($emailChanged) {
+            // A new address can receive password resets, so existing sessions must sign in again.
+            $actor->is($user)
+                ? $sessions->except($user, $request->session()->getId())
+                : $sessions->all($user);
         }
-        $emailChanged = ! hash_equals($oldEmail, $user->email);
         $audit->record('user.updated', $user, [
             'role' => $user->role->value,
             'is_active' => $user->is_active,

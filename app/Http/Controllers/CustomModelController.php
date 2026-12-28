@@ -15,6 +15,7 @@ use App\Services\GuidedModelPolicy;
 use App\Services\KnownHostsWriter;
 use App\Services\ModelRubyGenerator;
 use App\Services\OxidizedClient;
+use App\Support\RecentPassword;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -255,10 +256,7 @@ class CustomModelController extends Controller
 
         abort_unless($request->user()->role->canManageOwnership(), 403);
         abort_unless($dangerous->enabled(DangerousFeature::RawRuby), 422, __('netkeep.models.raw_disabled'));
-        abort_unless(
-            (int) $request->session()->get('auth.password_confirmed_at', 0) >= now()->subMinutes(5)->timestamp,
-            423,
-        );
+        RecentPassword::require($request);
     }
 
     private function invalidateAssignedDevices(

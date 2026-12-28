@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Support\AtomicFile;
 use Illuminate\Support\Facades\File;
 use RuntimeException;
 
@@ -28,12 +29,12 @@ class OxidizedEngineConfigService
         $updated = $this->replaceTopLevel($updated, 'next_adds_job', 'false');
         $updated = $this->secureSsh($updated);
 
-        $this->atomicWrite($target, $updated);
+        AtomicFile::write($target, $updated, 'oxidized_config_write_failed');
         if ($this->oxidized->reload()) {
             return;
         }
 
-        $this->atomicWrite($target, $previous);
+        AtomicFile::write($target, $previous, 'oxidized_config_write_failed');
         $this->oxidized->reload();
 
         throw new RuntimeException('oxidized_reload_failed');
@@ -60,18 +61,5 @@ class OxidizedEngineConfigService
         }
 
         return (string) preg_replace('/^  ssh:\s*$/m', "  ssh:\n    secure: true", $content, 1);
-    }
-
-    private function atomicWrite(string $target, string $content): void
-    {
-        $temporary = $target.'.'.bin2hex(random_bytes(8)).'.tmp';
-        if (File::put($temporary, $content, true) === false) {
-            throw new RuntimeException('oxidized_config_write_failed');
-        }
-        chmod($temporary, 0640);
-        if (! rename($temporary, $target)) {
-            @unlink($temporary);
-            throw new RuntimeException('oxidized_config_write_failed');
-        }
     }
 }

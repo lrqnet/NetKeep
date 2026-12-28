@@ -28,6 +28,7 @@ use App\Services\NetworkTargetGuard;
 use App\Services\OxidizedClient;
 use App\Services\PanosLabProbe;
 use App\Services\SshHostKeyScanner;
+use App\Support\RecentPassword;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -108,7 +109,7 @@ class DeviceController extends Controller
 
         return Inertia::render('devices/edit', [
             'panosLabAvailable' => $labAvailable,
-            'panosLabReady' => $labAvailable && (int) $request->session()->get('auth.password_confirmed_at', 0) >= now()->subMinutes(5)->timestamp,
+            'panosLabReady' => $labAvailable && RecentPassword::confirmed($request),
             'device' => [
                 ...$device->only([
                     'id', 'name', 'hostname', 'ip_address', 'port', 'transport',
@@ -206,25 +207,11 @@ class DeviceController extends Controller
         CollectionRequestService $collections,
         AuditLogger $audit,
     ): RedirectResponse {
-        $force = $request->boolean('force');
-        if ($force) {
-            abort_unless($request->user()->role->canManageSystem(), 403);
-            abort_unless(
-                (int) $request->session()->get('auth.password_confirmed_at', 0) >= now()->subMinutes(5)->timestamp,
-                423,
-            );
-            $request->validate(['risk_confirmation' => ['required', Rule::in(['FORCE'])]]);
-        }
-
-        $run = $collections->request(
-            $device,
-            CollectionTrigger::Manual,
-            $request->user(),
-            $force,
-        );
+        // Forced collections go through forceCollect(), which enforces the stricter checks.
+        $run = $collections->request($device, CollectionTrigger::Manual, $request->user());
         $audit->record('device.collection_requested', $device, [
             'collection_run_uuid' => $run->uuid,
-            'force' => $force,
+            'force' => false,
         ]);
         DispatchCollections::dispatch();
 
@@ -237,10 +224,7 @@ class DeviceController extends Controller
         CollectionRequestService $collections,
         AuditLogger $audit,
     ): RedirectResponse {
-        abort_unless(
-            (int) $request->session()->get('auth.password_confirmed_at', 0) >= now()->subMinutes(5)->timestamp,
-            423,
-        );
+        RecentPassword::require($request);
         $request->validate(['risk_confirmation' => ['required', Rule::in(['FORCE'])]]);
         $run = $collections->request(
             $device,

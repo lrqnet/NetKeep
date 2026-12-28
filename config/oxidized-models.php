@@ -1,7 +1,8 @@
 <?php
 
 return [
-    'version' => '0.38.1',
+    'version' => '1.0.0',
+    // Oxidized 1.0.0 removed supermicro. The engine adapter maps it to edgecos for existing devices.
     'models' => [
         'acmepacket', 'acos', 'acsw', 'addpack', 'adtran', 'adva', 'aen',
         'aireos', 'airfiber', 'airos', 'alteonos', 'alvarion', 'aos', 'aos7',
@@ -30,7 +31,7 @@ return [
         'procurve', 'purityos', 'qtech', 'quantaos', 'raisecom', 'rgos',
         'riverbed', 'routeros', 'saos', 'saos10', 'screenos', 'sgos', 'siklu',
         'siklumhtg', 'sixwind', 'slxos', 'smartax', 'smartbyte', 'smartcs',
-        'sonicos', 'speedtouch', 'sros', 'srosmd', 'stoneos', 'supermicro',
+        'sofinet', 'sonicos', 'speedtouch', 'srlinux', 'sros', 'srosmd', 'stoneos', 'supermicro',
         'swos', 'tdre', 'telco', 'tmos', 'tnsr', 'tplink', 'trango', 'truenas',
         'ucs', 'unifiap', 'uplinkolt', 'viptela', 'voltaire', 'voss', 'vrp', 'vsololt',
         'vyatta', 'vyos', 'weos', 'xos', 'yamaha', 'zhoneolt', 'zteolt',

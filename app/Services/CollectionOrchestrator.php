@@ -13,6 +13,7 @@ use App\Models\Device;
 use App\Models\Organization;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class CollectionOrchestrator
 {
@@ -76,7 +77,13 @@ class CollectionOrchestrator
                             continue;
                         }
                         $count++;
-                    } catch (\Throwable) {
+                    } catch (ValidationException) {
+                        // Cooldown or a run already in progress: the device is picked up next time.
+                        continue;
+                    } catch (\Throwable $error) {
+                        // Keep scheduling the other devices, but never lose a collection silently.
+                        report($error);
+
                         continue;
                     }
                 }

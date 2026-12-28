@@ -60,6 +60,7 @@ class DeviceCsvLocalizationTest extends TestCase
             "name,ip_address,oxidized_model\nedge-en,192.0.2.11,junos\n",
             "nome,endereco_ip,modelo_oxidized\nedge-pt,192.0.2.12,ios\n",
             "nombre,direccion_ip,modelo_oxidized\nedge-es,192.0.2.13,eos\n",
+            "nom,adresse_ip,modele_oxidized\nedge-fr,192.0.2.15,routeros\n",
         ];
 
         foreach ($files as $index => $content) {
@@ -71,6 +72,7 @@ class DeviceCsvLocalizationTest extends TestCase
         $this->assertDatabaseHas('devices', ['name' => 'edge-en', 'oxidized_model' => 'junos']);
         $this->assertDatabaseHas('devices', ['name' => 'edge-pt', 'oxidized_model' => 'ios']);
         $this->assertDatabaseHas('devices', ['name' => 'edge-es', 'oxidized_model' => 'eos']);
+        $this->assertDatabaseHas('devices', ['name' => 'edge-fr', 'oxidized_model' => 'routeros']);
     }
 
     public function test_csv_import_rejects_duplicate_localized_columns(): void

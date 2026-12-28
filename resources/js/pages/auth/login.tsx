@@ -7,19 +7,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-/* @chisel-registration */
-import { register } from '@/routes';
-/* @end-chisel-registration */
-import { store } from '@/routes/login';
-import { request } from '@/routes/password';
 import { useI18n } from '@/i18n';
 import {
     limitInputLength,
     normalizeEmailInput,
 } from '@/lib/input-normalization';
-/* @chisel-passkeys */
 import PasskeyVerify from '@/components/passkey-verify';
-/* @end-chisel-passkeys */
 
 type Props = {
     status?: string;
@@ -43,12 +36,11 @@ export default function Login({
         <>
             <Head title={t('auth.login_head')} />
 
-            {/* @chisel-passkeys */}
             <PasskeyVerify />
-            {/* @end-chisel-passkeys */}
 
             <Form
-                {...store.form()}
+                action="/login"
+                method="post"
                 resetOnSuccess={['password']}
                 className="flex flex-col gap-6"
             >
@@ -87,7 +79,7 @@ export default function Login({
                                     </Label>
                                     {canResetPassword && (
                                         <TextLink
-                                            href={request()}
+                                            href="/forgot-password"
                                             className="ml-auto text-sm"
                                             tabIndex={5}
                                         >
@@ -136,16 +128,14 @@ export default function Login({
                             </Button>
                         </div>
 
-                        {/* @chisel-registration */}
                         {canRegister && (
                             <div className="text-center text-sm text-muted-foreground">
                                 {t('auth.no_account')}{' '}
-                                <TextLink href={register()} tabIndex={5}>
+                                <TextLink href="/register" tabIndex={5}>
                                     {t('auth.sign_up')}
                                 </TextLink>
                             </div>
                         )}
-                        {/* @end-chisel-registration */}
                     </>
                 )}
             </Form>

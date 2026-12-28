@@ -270,8 +270,10 @@ test "$transient" = '0'
     show "HEAD:default/$device_uuid" |
     grep -q 'hostname NETKEEP-E2E'
 
-if "${compose[@]}" logs --no-color scheduler | grep -q 'failed with exit code'; then
-    "${compose[@]}" logs --no-color scheduler
+# Read the whole log first: with pipefail, grep -q closing the pipe early would hide a match.
+scheduler_logs="$("${compose[@]}" logs --no-color scheduler)"
+if grep -q 'failed with exit code' <<<"$scheduler_logs"; then
+    printf '%s\n' "$scheduler_logs"
     exit 1
 fi
 

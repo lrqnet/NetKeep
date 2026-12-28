@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\NetKeep;
 
+use App\Enums\SupportedLocale;
 use App\Enums\UserRole;
 use App\Models\Organization;
 use App\Models\User;
@@ -21,7 +22,7 @@ class LocaleTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('locale', 'en')
-                ->has('availableLocales', 3));
+                ->has('availableLocales', 4));
     }
 
     public function test_explicit_cookie_precedes_the_organization_default(): void
@@ -76,9 +77,67 @@ class LocaleTest extends TestCase
         ]);
     }
 
+    public function test_french_is_selectable_and_served_to_the_document(): void
+    {
+        $user = User::factory()->create(['locale' => 'en']);
+
+        $this->actingAs($user)
+            ->put('/locale', ['locale' => 'fr'])
+            ->assertRedirect()
+            ->assertPlainCookie('netkeep_locale', 'fr');
+
+        $this->assertSame('fr', $user->refresh()->locale);
+        $this->withUnencryptedCookie('netkeep_locale', 'fr')
+            ->get('/')
+            ->assertSee('<html lang="fr"', false)
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('locale', 'fr')
+                ->where('availableLocales.3', [
+                    'value' => 'fr',
+                    'label' => 'Français',
+                    'html' => 'fr',
+                    'intl' => 'fr-FR',
+                ]));
+    }
+
+    public function test_every_locale_has_the_same_backend_translation_keys(): void
+    {
+        $keys = function (array $messages, string $prefix = '') use (&$keys): array {
+            $flat = [];
+            foreach ($messages as $key => $value) {
+                $flat = is_array($value)
+                    ? [...$flat, ...$keys($value, "{$prefix}{$key}.")]
+                    : [...$flat, "{$prefix}{$key}"];
+            }
+
+            return $flat;
+        };
+        $placeholders = fn (string $value): array => collect(preg_match_all('/:[a-zA-Z_]+/', $value, $matches) ? $matches[0] : [])->unique()->sort()->values()->all();
+
+        foreach (['auth', 'netkeep', 'passwords', 'validation'] as $file) {
+            $english = require lang_path("en/{$file}.php");
+            foreach (SupportedLocale::values() as $locale) {
+                $translated = require lang_path("{$locale}/{$file}.php");
+                $this->assertSame($keys($english), $keys($translated), "{$locale}/{$file}.php");
+                foreach ($keys($english) as $key) {
+                    $this->assertSame(
+                        $placeholders(data_get($english, $key)),
+                        $placeholders(data_get($translated, $key)),
+                        "{$locale}/{$file}.php {$key}",
+                    );
+                }
+            }
+        }
+
+        $english = array_keys(json_decode((string) file_get_contents(lang_path('en.json')), true));
+        foreach (SupportedLocale::values() as $locale) {
+            $this->assertSame($english, array_keys(json_decode((string) file_get_contents(lang_path("{$locale}.json")), true)), "{$locale}.json");
+        }
+    }
+
     public function test_locale_endpoint_rejects_an_unsupported_locale(): void
     {
-        $this->put('/locale', ['locale' => 'fr'])
+        $this->put('/locale', ['locale' => 'de'])
             ->assertSessionHasErrors('locale')
             ->assertCookieMissing('netkeep_locale');
     }

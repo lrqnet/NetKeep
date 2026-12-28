@@ -11,6 +11,14 @@ export NETKEEP_REHEARSAL_APP_ID="sha256:$(printf '%064d' 4)"
 export NETKEEP_REHEARSAL_OXIDIZED_ID="sha256:$(printf '%064d' 5)"
 export NETKEEP_DISPOSABLE_REHEARSAL=yes
 export APP_KEY=must-not-be-forwarded
+source_version="$(jq -r .minimum_source_version "$root/.github/release-policy.json")"
+# Only the v1.0.13 source shipped PostgreSQL 18.4. Later sources use 18.7 or newer.
+# The stub reads it from HOME because the manifest check runs Docker with a clean environment.
+source_pg="postgres:18.7-bookworm@sha256:$(printf '%064d' 6)"
+if [[ "$source_version" == 1.0.13 ]]; then
+    source_pg="postgres:18.4-bookworm@sha256:$(printf '%064d' 6)"
+fi
+echo "$source_pg" > "$fixture/source-pg"
 cat > "$fixture/bin/cosign" <<'MOCK'
 #!/bin/bash
 [[ "$1" == verify-blob && "$2" == --trusted-root && "$3" == */docker/updater/trusted_root.json && -s "$3" && "$4" == --bundle ]]
@@ -51,7 +59,7 @@ engine="docker.io/lrqnet/netkeep-oxidized@sha256:$(printf '%064d' 7)"
 updater="docker.io/lrqnet/netkeep-updater@sha256:$(printf '%064d' 8)"
 pg="postgres:18.7-bookworm@sha256:$(printf '%064d' 6)"
 if [[ "$file" == */source/compose.yaml ]]; then
-    pg="postgres:18.4-bookworm@sha256:$(printf '%064d' 6)"
+    pg="$(cat "$HOME/source-pg")"
 fi
 case "$1" in
     config)
@@ -66,7 +74,9 @@ case "$1" in
                         worker: {image:$app}, scheduler: {image:$app},
                         postgres: {image: $pg}, oxidized: {image: $engine}, sandbox: {image:$engine},
                         updater: {image:$updater, volumes: [{type:"bind"}]}
-                    }, volumes: {db:{name:($name+"_db")}}, networks:{edge:{name:($name+"_edge")}}}' ;;
+                    } + (if ($pg | startswith("postgres:18.4-")) then {} else {
+                        "backup-worker": {image:$app}, "notification-worker": {image:$app}
+                    } end), volumes: {db:{name:($name+"_db")}}, networks:{edge:{name:($name+"_edge")}}}' ;;
             --quiet)
                 jq -e '(.services.updater == null) and (.services.app.ports == null) and
                     .networks.edge.internal' "$file" >/dev/null ;;
@@ -100,12 +110,12 @@ bash "$script" --check
 [[ ! -f "$fixture/trace" ]]
 echo fixture > "$fixture/source/compose.yaml"
 : > "$fixture/source/update-manifest.sigstore.json"
-jq -n --arg version "$(jq -r .minimum_source_version "$root/.github/release-policy.json")" \
+jq -n --arg version "$source_version" \
     --arg hash "sha256:$(shasum -a 256 "$fixture/source/compose.yaml" | cut -d' ' -f1)" \
     --arg app "docker.io/lrqnet/netkeep@sha256:$(printf '%064d' 3)" \
     --arg engine "docker.io/lrqnet/netkeep-oxidized@sha256:$(printf '%064d' 7)" \
     --arg updater "docker.io/lrqnet/netkeep-updater@sha256:$(printf '%064d' 8)" \
-    --arg pg "postgres:18.4-bookworm@sha256:$(printf '%064d' 6)" \
+    --arg pg "$source_pg" \
     '{schema:1, version:$version, compose_sha256:$hash, images:[$app,$engine,$updater,$pg]}' > "$fixture/source/update-manifest.json"
 
 if NETKEEP_REHEARSAL_APP_ID="sha256:$(printf '%064d' 9)" bash "$script" "$fixture/source" --local >/dev/null 2>&1; then

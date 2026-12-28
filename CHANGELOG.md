@@ -36,6 +36,7 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 - Ações que pedem senha recente, como coleta forçada, restauração e modelos personalizados, voltam à página de origem depois da confirmação. Requisições JSON recebem `423`.
 - A URL canônica é lida uma vez por requisição e atualizada quando a organização muda.
 - A conciliação de backups falhava enquanto o Oxidized reiniciava, por exemplo após uma restauração ou atualização, e registrava erro no agendador. Agora ela aguarda a execução do minuto seguinte. A verificação do log do agendador no laboratório de ponta a ponta não detectava essas falhas e foi corrigida.
+- A consulta de atualizações agendada falhava numa instalação nova antes da configuração inicial, e também quando uma consulta manual estava em andamento. Nos dois casos, ela passa a aguardar a próxima execução sem registrar erro.
 
 ### Código
 

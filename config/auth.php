@@ -44,6 +44,11 @@ return [
             // "Remember me" lasts 30 days instead of the framework default of 400.
             'remember' => 60 * 24 * 30,
         ],
+
+        'mcp' => [
+            'driver' => 'passport',
+            'provider' => 'users',
+        ],
     ],
 
     /*

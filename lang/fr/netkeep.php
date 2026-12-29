@@ -217,4 +217,17 @@ return [
         'limit_reached' => 'Vous pouvez conserver au plus :count jetons d’API.',
         'invalid_cidr' => 'Saisissez une adresse ou un réseau IPv4 ou IPv6 en notation CIDR.',
     ],
+    'oauth' => [
+        'code_flow_only' => 'Seul le flux par code d’autorisation est accepté.',
+        'pkce_required' => 'Envoyez un défi PKCE avec la méthode S256.',
+        'unknown_resource' => 'La ressource demandée n’est pas ce serveur MCP NetKeep.',
+        'scope_beyond_role' => 'L’application demande des autorisations supérieures à votre rôle.',
+        'registration_disabled' => 'L’enregistrement des clients est désactivé. Demandez à un administrateur d’ajouter l’application.',
+        'invalid_redirect' => 'Les adresses de retour doivent utiliser HTTPS, ou HTTP uniquement sur 127.0.0.1, ::1 ou localhost.',
+        'too_many_pending' => 'Trop d’applications attendent une approbation. Réessayez plus tard.',
+        'client_created' => 'Client MCP ajouté.',
+        'client_approved' => 'Client MCP approuvé.',
+        'client_revoked' => 'Client MCP révoqué, ainsi que ses jetons.',
+        'registration_saved' => 'Paramètre d’enregistrement des clients enregistré.',
+    ],
 ];

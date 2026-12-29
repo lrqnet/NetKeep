@@ -23,6 +23,7 @@ use App\Http\Controllers\Internal\OxidizedTraceController;
 use App\Http\Controllers\Internal\SandboxNodesController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\NotificationChannelController;
+use App\Http\Controllers\OAuthClientController;
 use App\Http\Controllers\PanosLabProbeController;
 use App\Http\Controllers\RestoreRequestController;
 use App\Http\Controllers\SetupController;
@@ -90,6 +91,22 @@ Route::middleware('auth')->group(function (): void {
             Route::post('/approvals/{approval}/reject', [ApprovalRequestController::class, 'reject'])
                 ->middleware('throttle:30,1')
                 ->name('approvals.reject');
+
+            Route::get('/mcp-clients', [OAuthClientController::class, 'index'])->name('oauth-clients.index');
+            Route::post('/mcp-clients', [OAuthClientController::class, 'store'])
+                ->middleware(['password.confirm', 'throttle:10,1'])
+                ->name('oauth-clients.store');
+            Route::put('/mcp-clients/registration', [OAuthClientController::class, 'registration'])
+                ->middleware(['password.confirm', 'throttle:10,1'])
+                ->name('oauth-clients.registration');
+            Route::post('/mcp-clients/{client}/approve', [OAuthClientController::class, 'approve'])
+                ->middleware(['password.confirm', 'throttle:30,1'])
+                ->whereUuid('client')
+                ->name('oauth-clients.approve');
+            Route::post('/mcp-clients/{client}/revoke', [OAuthClientController::class, 'revoke'])
+                ->middleware('throttle:30,1')
+                ->whereUuid('client')
+                ->name('oauth-clients.revoke');
         });
 
         Route::get('/devices/export', [DeviceController::class, 'export'])->name('devices.export');

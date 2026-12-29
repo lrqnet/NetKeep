@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Actions\OAuth\RevokeOAuthAccess;
 use App\Enums\SupportedLocale;
 use App\Enums\UserRole;
 use App\Services\MailDelivery;
@@ -56,6 +57,7 @@ class User extends Authenticatable implements HasLocalePreference, PasskeyUser
         static::updated(function (User $user): void {
             if ($user->wasChanged(['password', 'role']) || ($user->wasChanged('is_active') && ! $user->is_active)) {
                 $user->tokens()->delete();
+                app(RevokeOAuthAccess::class)->forUser($user->id);
             }
         });
     }

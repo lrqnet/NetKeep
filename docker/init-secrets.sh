@@ -48,6 +48,11 @@ if [ ! -s "$SECRET_DIR/app_key" ]; then
     printf '\n' >> "$SECRET_DIR/app_key"
 fi
 
+if [ ! -s "$SECRET_DIR/oauth_private.key" ] || [ ! -s "$SECRET_DIR/oauth_public.key" ]; then
+    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out "$SECRET_DIR/oauth_private.key" 2>/dev/null
+    openssl pkey -in "$SECRET_DIR/oauth_private.key" -pubout -out "$SECRET_DIR/oauth_public.key"
+fi
+
 POSTGRES_PASSWORD="$(tr -d '\n' < "$SECRET_DIR/postgres_password")"
 APP_KEY="$(tr -d '\n' < "$SECRET_DIR/app_key")"
 OXIDIZED_TOKEN="$(tr -d '\n' < "$SECRET_DIR/oxidized_token")"
@@ -67,6 +72,8 @@ printf '%s\n' "$OXIDIZED_TOKEN" > "$SANDBOX_DIR/.netkeep-token"
     printf 'DB_PASSWORD=%s\n' "$POSTGRES_PASSWORD"
     printf 'OXIDIZED_INTERNAL_TOKEN=%s\n' "$OXIDIZED_TOKEN"
     printf 'PASSKEYS_USER_HANDLE_SECRET=%s\n' "$PASSKEY_SECRET"
+    printf 'PASSPORT_PRIVATE_KEY_BASE64=%s\n' "$(base64 < "$SECRET_DIR/oauth_private.key" | tr -d '\n')"
+    printf 'PASSPORT_PUBLIC_KEY_BASE64=%s\n' "$(base64 < "$SECRET_DIR/oauth_public.key" | tr -d '\n')"
 } > "$SECRET_DIR/app.env"
 
 if [ ! -s "$SANDBOX_DIR/config" ]; then

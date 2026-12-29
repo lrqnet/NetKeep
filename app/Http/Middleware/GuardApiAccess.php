@@ -35,7 +35,9 @@ class GuardApiAccess
             return $listed && ! $primary ? $this->problem(404) : $next($request);
         }
 
-        $request->headers->set('Accept', 'application/json');
+        if (! $request->is('oauth/authorize')) {
+            $request->headers->set('Accept', 'application/json');
+        }
         if (! $request->isSecure()) {
             $feature = data_get($organization?->settings, 'dangerous_features.http_ip_api', []);
             $client = $request->ip();

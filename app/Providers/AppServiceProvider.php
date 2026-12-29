@@ -3,12 +3,15 @@
 namespace App\Providers;
 
 use App\Models\ApiToken;
+use App\Models\OAuthClient;
 use App\Models\User;
 use App\Services\AccountMailTransport;
 use App\Services\AuditLogger;
 use App\Services\CanonicalUrlService;
 use App\Services\ProviderMail;
+use App\Support\OAuth\OAuthScopes;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterval;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
@@ -26,7 +29,12 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
+use Laravel\Mcp\Server\Middleware\AddWwwAuthenticateHeader;
+use Laravel\Passport\Passport;
+use Laravel\Passport\Scope;
 use Laravel\Sanctum\Sanctum;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -36,6 +44,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CanonicalUrlService::class);
+        Passport::ignoreRoutes();
     }
 
     /**
@@ -55,6 +64,7 @@ class AppServiceProvider extends ServiceProvider
         }
         $this->configureDefaults();
         $this->configureApiTokens();
+        $this->configureOAuth();
         $this->configureRateLimiting();
     }
 
@@ -133,11 +143,44 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
+    private function configureOAuth(): void
+    {
+        Passport::useClientModel(OAuthClient::class);
+        Passport::tokensCan(OAuthScopes::definitions());
+        Passport::setDefaultScope([OAuthScopes::MCP]);
+        Passport::tokensExpireIn(CarbonInterval::hour());
+        Passport::refreshTokensExpireIn(CarbonInterval::days(30));
+        Passport::authorizationView(static function (array $parameters): SymfonyResponse {
+            /** @var OAuthClient $client */
+            $client = $parameters['client'];
+            /** @var list<Scope> $scopes */
+            $scopes = $parameters['scopes'];
+            /** @var Request $request */
+            $request = $parameters['request'];
+
+            return Inertia::render('oauth/authorize', [
+                'client' => [
+                    'id' => $client->id,
+                    'name' => $client->name,
+                    'redirectUri' => $request->query('redirect_uri') ?? ($client->redirect_uris[0] ?? null),
+                ],
+                'scopes' => array_map(static fn (Scope $scope): string => $scope->id, $scopes),
+                'authToken' => $parameters['authToken'],
+                'state' => $request->query('state'),
+            ])->toResponse($request);
+        });
+        AddWwwAuthenticateHeader::resolveResourceMetadataUrlUsing(
+            static fn (Request $request): string => $request->getSchemeAndHttpHost().'/.well-known/oauth-protected-resource/mcp',
+        );
+    }
+
     private function configureRateLimiting(): void
     {
         RateLimiter::for('api', function (Request $request): Limit {
             return Limit::perMinute(120)->by('api|'.$this->apiRateKey($request));
         });
+        RateLimiter::for('oauth-token', static fn (Request $request): Limit => Limit::perMinute(30)->by('oauth-token|'.$request->ip()));
+        RateLimiter::for('oauth-register', static fn (Request $request): Limit => Limit::perHour(10)->by('oauth-register|'.$request->ip()));
         RateLimiter::for('api-write', function (Request $request): Limit {
             return Limit::perMinute(30)->by('api-write|'.$this->apiRateKey($request));
         });

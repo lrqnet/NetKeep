@@ -217,4 +217,17 @@ return [
         'limit_reached' => 'Puedes mantener como máximo :count tokens de API.',
         'invalid_cidr' => 'Ingresa una dirección o red IPv4 o IPv6 en notación CIDR.',
     ],
+    'oauth' => [
+        'code_flow_only' => 'Solo se admite el flujo de código de autorización.',
+        'pkce_required' => 'Envía un desafío PKCE con el método S256.',
+        'unknown_resource' => 'El recurso solicitado no es este servidor MCP de NetKeep.',
+        'scope_beyond_role' => 'La aplicación pidió permisos superiores a tu rol.',
+        'registration_disabled' => 'El registro de clientes está desactivado. Pide a un administrador que agregue la aplicación.',
+        'invalid_redirect' => 'Las direcciones de retorno deben usar HTTPS, o HTTP solo en 127.0.0.1, ::1 o localhost.',
+        'too_many_pending' => 'Hay demasiadas aplicaciones esperando aprobación. Inténtalo más tarde.',
+        'client_created' => 'Cliente MCP agregado.',
+        'client_approved' => 'Cliente MCP aprobado.',
+        'client_revoked' => 'Cliente MCP revocado, junto con sus tokens.',
+        'registration_saved' => 'Configuración de registro de clientes guardada.',
+    ],
 ];

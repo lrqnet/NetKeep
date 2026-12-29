@@ -277,7 +277,7 @@ export function DeviceCollectionHistory({
     };
 
     return (
-        <div className="mx-auto grid w-full max-w-6xl gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.9fr)]">
+        <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(20rem,0.9fr)]">
             <div className="space-y-5">
                 {canDiagnose && (
                     <Card className="border-red-500/50 bg-red-500/5">
@@ -288,7 +288,7 @@ export function DeviceCollectionHistory({
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            <p className="text-sm leading-6 text-muted-foreground">
+                            <p className="text-sm leading-6 text-foreground/80">
                                 {t('collections.diagnostic_warning')}
                             </p>
                             <div className="space-y-2">
@@ -330,8 +330,8 @@ export function DeviceCollectionHistory({
                     <CardHeader>
                         <CardTitle>{t('collections.history')}</CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <CardContent className="@container space-y-4">
+                        <div className="grid grid-cols-1 gap-3 @md:grid-cols-2 @3xl:grid-cols-4">
                             <FilterSelect
                                 label={t('collections.status_filter')}
                                 value={status}
@@ -698,7 +698,10 @@ export function DeviceCollectionHistory({
                                                 )}
                                             </p>
                                             {event.technical_message && (
-                                                <pre className="mt-2 max-h-40 overflow-auto rounded bg-muted p-2 text-xs break-words whitespace-pre-wrap">
+                                                <pre
+                                                    tabIndex={0}
+                                                    className="mt-2 max-h-40 overflow-auto rounded bg-muted p-2 text-xs break-words whitespace-pre-wrap"
+                                                >
                                                     {event.technical_message}
                                                 </pre>
                                             )}

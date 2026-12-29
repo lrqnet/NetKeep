@@ -10,6 +10,7 @@ import {
 import { CoveragePanel } from '@/components/collection-coverage';
 import type { CollectionCoverage } from '@/components/collection-coverage';
 import { PageHeader } from '@/components/page-header';
+import { SummaryCard } from '@/components/summary-card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -54,31 +55,35 @@ export default function Dashboard({
     recentDevices,
     recentChanges,
 }: Props) {
-    const { t, formatNumber, formatDateTime } = useI18n();
+    const { t, formatDateTime } = useI18n();
     const cards = [
         {
             label: t('dashboard.protected'),
             value: stats.total,
             filter: 'active',
             icon: Router,
+            tone: 'success' as const,
         },
         {
             label: t('dashboard.healthy'),
             value: stats.healthy,
             filter: 'healthy',
             icon: CheckCircle2,
+            tone: 'success' as const,
         },
         {
             label: t('dashboard.failing'),
             value: stats.failing,
             filter: 'failing',
             icon: AlertTriangle,
+            tone: 'danger' as const,
         },
         {
             label: t('dashboard.overdue'),
             value: stats.overdue,
             filter: 'overdue',
             icon: Clock3,
+            tone: 'warning' as const,
         },
     ];
 
@@ -99,47 +104,24 @@ export default function Dashboard({
                     }
                 />
 
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                    {cards.map(
-                        ({ label, value, filter, icon: Icon }, index) => (
-                            <Link
-                                key={label}
-                                href={`/devices?coverage=${filter}`}
-                                className="rounded-xl"
-                            >
-                                <Card className="h-full gap-3 py-5 hover:border-primary/50">
-                                    <CardContent className="flex items-start justify-between">
-                                        <div>
-                                            <p className="text-sm text-muted-foreground">
-                                                {label}
-                                            </p>
-                                            <p className="mt-2 text-3xl font-semibold tracking-tight">
-                                                {formatNumber(value)}
-                                            </p>
-                                        </div>
-                                        <span
-                                            className={`grid size-10 place-items-center rounded-xl ${
-                                                index === 2
-                                                    ? 'bg-red-500/10 text-red-600'
-                                                    : index === 3
-                                                      ? 'bg-amber-500/10 text-amber-600'
-                                                      : 'bg-emerald-500/10 text-emerald-600'
-                                            }`}
-                                        >
-                                            <Icon className="size-5" />
-                                        </span>
-                                    </CardContent>
-                                </Card>
-                            </Link>
-                        ),
-                    )}
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                    {cards.map(({ label, value, filter, icon, tone }) => (
+                        <SummaryCard
+                            key={label}
+                            icon={icon}
+                            label={label}
+                            value={value}
+                            tone={tone}
+                            href={`/devices?coverage=${filter}`}
+                        />
+                    ))}
                 </div>
 
                 <CoveragePanel coverage={coverage} />
 
-                <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+                <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
                     <Card className="min-w-0 gap-0 py-0">
-                        <CardHeader className="flex flex-wrap items-center justify-between gap-2 border-b py-5 sm:flex-row">
+                        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 border-b py-5">
                             <div>
                                 <CardTitle>
                                     {t('dashboard.recent_devices')}

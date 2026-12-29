@@ -13,8 +13,10 @@ createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
+            // Standalone screens render their own header and must work for guests.
             case name === 'welcome' ||
                 name === 'setup' ||
+                name === 'restore' ||
                 name === 'tls-activation':
                 return null;
             case name.startsWith('auth/'):

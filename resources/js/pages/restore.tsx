@@ -1,8 +1,7 @@
-import { Form, Head } from '@inertiajs/react';
-import { FileLock2, ShieldAlert, Terminal } from 'lucide-react';
-import AppLogoIcon from '@/components/app-logo-icon';
+import { Form, Head, Link } from '@inertiajs/react';
+import { ArrowLeft, FileLock2, ShieldAlert, Terminal } from 'lucide-react';
+import { BrandHeader } from '@/components/brand-header';
 import InputError from '@/components/input-error';
-import { LanguageSelector } from '@/components/language-selector';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -25,22 +24,21 @@ export default function Restore({
     return (
         <>
             <Head title={t('restore.title')} />
-            <main className="min-h-screen bg-slate-50 px-4 py-10 dark:bg-[#07111f]">
+            <main className="min-h-screen bg-slate-50 px-4 py-10 dark:bg-background">
                 <div className="mx-auto max-w-2xl space-y-6">
-                    <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                            <span className="grid size-11 place-items-center rounded-xl bg-emerald-500 text-slate-950">
-                                <AppLogoIcon className="size-8" />
-                            </span>
-                            <div>
-                                <p className="font-semibold">NetKeep</p>
-                                <p className="text-sm text-muted-foreground">
-                                    {t('restore.title')}
-                                </p>
-                            </div>
-                        </div>
-                        <LanguageSelector />
-                    </div>
+                    <BrandHeader
+                        subtitle={t('restore.title')}
+                        actions={
+                            authenticated && (
+                                <Button variant="outline" size="sm" asChild>
+                                    <Link href="/dashboard">
+                                        <ArrowLeft />
+                                        {t('restore.back_to_dashboard')}
+                                    </Link>
+                                </Button>
+                            )
+                        }
+                    />
 
                     <Card className="border-red-500/40">
                         <CardHeader>
@@ -165,7 +163,10 @@ export default function Restore({
                                 <p className="text-sm text-muted-foreground">
                                     {t('restore.run_locally')}
                                 </p>
-                                <pre className="overflow-x-auto rounded-lg bg-slate-950 p-4 text-xs text-slate-100">
+                                <pre
+                                    tabIndex={0}
+                                    className="overflow-x-auto rounded-lg bg-sidebar p-4 text-xs text-sidebar-foreground"
+                                >
                                     <code>{command}</code>
                                 </pre>
                             </CardContent>

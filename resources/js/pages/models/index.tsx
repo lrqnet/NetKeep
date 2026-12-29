@@ -146,8 +146,8 @@ export default function ModelsIndex({
                     </div>
                 </div>
 
-                <div className="grid items-start gap-6 xl:grid-cols-[1fr_430px]">
-                    <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_430px]">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         {models.length === 0 ? (
                             <Card className="md:col-span-2">
                                 <CardContent className="py-12 text-center">
@@ -662,7 +662,7 @@ export default function ModelsIndex({
                                             }
                                             rows={14}
                                             spellCheck={false}
-                                            className="w-full rounded-md border bg-[#07111f] px-3 py-3 font-mono text-xs leading-5 text-slate-100"
+                                            className="w-full rounded-md border bg-sidebar px-3 py-3 font-mono text-xs leading-5 text-sidebar-foreground"
                                         />
                                         {form.errors.ruby_source && (
                                             <p className="text-xs text-destructive">

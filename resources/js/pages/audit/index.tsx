@@ -1,5 +1,18 @@
 import { Head } from '@inertiajs/react';
-import { FileClock, ShieldCheck } from 'lucide-react';
+import {
+    Archive,
+    Bell,
+    Download,
+    FileClock,
+    KeyRound,
+    LogIn,
+    Network,
+    Router,
+    Settings2,
+    ShieldCheck,
+    Users,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { Pager } from '@/components/pager';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -24,8 +37,33 @@ type Paginator = {
     next_page_url: string | null;
 };
 
+const actionIcons: Record<string, LucideIcon> = {
+    auth: LogIn,
+    backup: Archive,
+    collection: Router,
+    configuration: Settings2,
+    credential: KeyRound,
+    device: Router,
+    integration: Network,
+    notification: Bell,
+    setup: Settings2,
+    system: Settings2,
+    update: Download,
+    user: Users,
+};
+
+function actionIcon(action: string): LucideIcon {
+    return actionIcons[action.split('.')[0]] ?? ShieldCheck;
+}
+
 export default function AuditIndex({ events }: { events: Paginator }) {
     const { t, formatDateTime } = useI18n();
+    const subjectLabel = (type: string, id: number | null): string => {
+        const name = type.split('\\').pop() ?? type;
+        const key = `audit.subject.${name}`;
+
+        return `${isTranslationKey(key) ? t(key) : name} #${id ?? ''}`;
+    };
 
     return (
         <>
@@ -50,12 +88,20 @@ export default function AuditIndex({ events }: { events: Paginator }) {
                                 {events.data.map((event) => (
                                     <div
                                         key={event.id}
-                                        className="grid gap-3 px-6 py-4 md:grid-cols-[40px_1fr_auto]"
+                                        className="grid grid-cols-[36px_minmax(0,1fr)] gap-x-3 gap-y-2 px-4 py-4 sm:px-6 lg:grid-cols-[40px_minmax(0,1fr)_auto]"
                                     >
-                                        <span className="grid size-9 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600">
-                                            <ShieldCheck className="size-4" />
-                                        </span>
-                                        <div>
+                                        {(() => {
+                                            const Icon = actionIcon(
+                                                event.action,
+                                            );
+
+                                            return (
+                                                <span className="grid size-9 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                                                    <Icon className="size-4" />
+                                                </span>
+                                            );
+                                        })()}
+                                        <div className="min-w-0">
                                             <p className="text-sm font-medium">
                                                 {(() => {
                                                     const actionKey = `audit.action.${event.action}`;
@@ -68,7 +114,7 @@ export default function AuditIndex({ events }: { events: Paginator }) {
                                                 })()}
                                             </p>
                                             <p
-                                                className="mt-1 font-mono text-[11px] text-muted-foreground"
+                                                className="mt-1 font-mono text-[11px] break-all text-muted-foreground"
                                                 data-technical-code
                                             >
                                                 {t('audit.technical_code', {
@@ -82,13 +128,16 @@ export default function AuditIndex({ events }: { events: Paginator }) {
                                                 {event.ip_address ??
                                                     t('common.internal')}
                                                 {event.subject_type
-                                                    ? ` · ${event.subject_type} #${event.subject_id}`
+                                                    ? ` · ${subjectLabel(event.subject_type, event.subject_id)}`
                                                     : ''}
                                             </p>
                                             {event.metadata &&
                                                 Object.keys(event.metadata)
                                                     .length > 0 && (
-                                                    <pre className="mt-3 overflow-x-auto rounded-md bg-muted p-2 text-[11px] text-foreground">
+                                                    <pre
+                                                        tabIndex={0}
+                                                        className="mt-3 max-w-full overflow-x-auto rounded-md bg-muted p-2 text-[11px] text-foreground"
+                                                    >
                                                         {JSON.stringify(
                                                             event.metadata,
                                                             null,
@@ -99,7 +148,7 @@ export default function AuditIndex({ events }: { events: Paginator }) {
                                         </div>
                                         <Badge
                                             variant="outline"
-                                            className="self-start"
+                                            className="col-start-2 self-start lg:col-start-auto lg:justify-self-end"
                                         >
                                             {formatDateTime(event.created_at)}
                                         </Badge>

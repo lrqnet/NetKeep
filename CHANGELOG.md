@@ -5,9 +5,27 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 
 ## [Não publicado]
 
+### Interface
+
+- O menu lateral passa a ter os grupos Operação, Inventário, Administração e Conta.
+- O tema escuro usa o mesmo azul-marinho da barra lateral em todas as telas, incluindo os blocos de código.
+- Login, configuração inicial, ativação do TLS e restauração mostram o logotipo verde do NetKeep. No celular, a barra superior também mostra a marca.
+- Os indicadores do painel, das notificações e da proteção de dados usam o mesmo cartão. Falhas e atrasos ficam vermelhos ou amarelos só quando há ocorrências.
+- Os painéis de risco de coleta ficam neutros enquanto os valores são normais e mudam de cor só em caso de alerta. Os botões para habilitar recursos perigosos usam contorno vermelho.
+- Preferências da conta e trace de diagnóstico usam o mesmo cabeçalho das demais páginas.
+- Os campos de arquivo mostram o botão e o nome do arquivo no idioma da interface.
+- Em telas menores, a lista de equipamentos tem um atalho para o formulário de novo equipamento.
+
 ### Correções
 
 - A página inicial lista o francês entre os idiomas disponíveis.
+- A página de restauração abre para visitantes sem erro e, para o proprietário conectado, oferece o retorno ao painel.
+- Atualizações, catálogos, auditoria, ativação do TLS, edição de equipamento e histórico de coletas não ultrapassam a largura da tela no celular ou no tablet.
+- No login com 320 px, o seletor de idioma não cobre mais o logotipo. Na configuração inicial, ícone e rótulo ficam na mesma linha.
+- A auditoria traduz todas as ações registradas e mostra o tipo do objeto por nome, em vez da classe interna.
+- Contagens usam singular e plural corretos nos quatro idiomas, e as telas dizem "equipamentos" em vez de "nós".
+- O código de dois fatores tem rótulo acessível, os blocos de código com rolagem recebem foco pelo teclado e os textos de alerta têm contraste suficiente.
+- O exemplo de domínio e o idioma padrão do convite seguem o idioma da interface.
 
 ## [1.2.0] - 2026-12-28
 

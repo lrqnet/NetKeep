@@ -331,6 +331,12 @@ export const onboardingMessages = defineMessages({
         es: 'Restaurar instalación',
         fr: 'Restaurer l’installation',
     },
+    'restore.back_to_dashboard': {
+        en: 'Back to dashboard',
+        pt_BR: 'Voltar ao painel',
+        es: 'Volver al panel',
+        fr: 'Retour au tableau de bord',
+    },
     'restore.warning_title': {
         en: 'Critical operation',
         pt_BR: 'Operação crítica',

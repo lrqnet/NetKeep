@@ -45,7 +45,7 @@ export default function UsersIndex({
 }) {
     const { auth, availableLocales } = usePage().props;
     const current = auth.user;
-    const { t, formatDateTime } = useI18n();
+    const { t, formatDateTime, locale: currentLocale } = useI18n();
     const roleKeys: Record<AuthUser['role'], TranslationKey> = {
         owner: 'users.role.owner',
         administrator: 'users.role.admin',
@@ -63,7 +63,7 @@ export default function UsersIndex({
                     description={t('users.description')}
                 />
 
-                <div className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+                <div className="grid min-w-0 grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
                     <Card className="gap-0 overflow-hidden py-0">
                         <CardContent className="px-0">
                             <Form
@@ -133,7 +133,7 @@ export default function UsersIndex({
                                             <Form
                                                 action={`/users/${user.id}`}
                                                 method="put"
-                                                className="col-span-2 grid w-full min-w-0 gap-3 sm:grid-cols-2"
+                                                className="col-span-2 grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2"
                                             >
                                                 {({ processing, errors }) => (
                                                     <>
@@ -469,7 +469,7 @@ export default function UsersIndex({
                                             <select
                                                 id="locale"
                                                 name="locale"
-                                                defaultValue="en"
+                                                defaultValue={currentLocale}
                                                 className="h-9 w-full rounded-md border bg-background px-3 text-sm"
                                             >
                                                 {availableLocales.map(
@@ -507,7 +507,7 @@ export default function UsersIndex({
                     </Card>
                 </div>
 
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     {[
                         ['owner', Crown],
                         ['administrator', Shield],

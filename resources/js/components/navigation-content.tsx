@@ -59,7 +59,9 @@ export function NavigationContent({ children }: { children: React.ReactNode }) {
                 <Skeleton className="h-4 w-96 max-w-full" />
             </div>
             <div
-                className={list ? 'space-y-3' : 'grid gap-4 lg:grid-cols-2'}
+                className={
+                    list ? 'space-y-3' : 'grid grid-cols-1 gap-4 lg:grid-cols-2'
+                }
                 aria-hidden="true"
             >
                 {Array.from({ length: list ? 5 : 4 }, (_, index) => (

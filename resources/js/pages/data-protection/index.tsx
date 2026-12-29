@@ -77,7 +77,7 @@ export default function DataProtectionIndex({
                     description={t('data_protection.description')}
                 />
 
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3 sm:gap-4">
                     <SummaryCard
                         icon={CircleCheck}
                         label={t('data_protection.summary.active')}
@@ -166,7 +166,7 @@ export default function DataProtectionIndex({
                     title={t('data_protection.destinations')}
                     description={t('data_protection.destinations_description')}
                 >
-                    <div className="grid min-w-0 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
+                    <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2 2xl:grid-cols-3">
                         {destinations.map((destination) => (
                             <DestinationCard
                                 key={destination.id}
@@ -411,7 +411,7 @@ function DestinationCard({ destination }: { destination: BackupDestination }) {
                         )}
                     </Form>
                 )}
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <Form
                         action={`/data-protection/destinations/${destination.id}/${action}`}
                         method="post"

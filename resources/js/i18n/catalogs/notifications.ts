@@ -200,10 +200,22 @@ export const notificationMessages = defineMessages({
         fr: 'Événements de modification, d’échec, de rétablissement, de retard, de sauvegarde et de mise à jour, avec nouvelles tentatives par le worker.',
     },
     'notifications.events_count': {
-        en: '{{total}} events',
-        pt_BR: '{{total}} eventos',
-        es: '{{total}} eventos',
-        fr: '{{total}} événements',
+        en: '{{count}} events',
+        pt_BR: '{{count}} eventos',
+        es: '{{count}} eventos',
+        fr: '{{count}} événements',
+    },
+    'notifications.events_count_one': {
+        en: '{{count}} event',
+        pt_BR: '{{count}} evento',
+        es: '{{count}} evento',
+        fr: '{{count}} événement',
+    },
+    'notifications.events_count_zero': {
+        en: '{{count}} events',
+        pt_BR: '{{count}} eventos',
+        es: '{{count}} eventos',
+        fr: '{{count}} événements',
     },
     'notifications.test': {
         en: 'Test',

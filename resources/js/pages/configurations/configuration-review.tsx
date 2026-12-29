@@ -153,7 +153,7 @@ export function MaintenanceWindows({ deviceId, changes }: Props) {
                         });
                     }}
                 >
-                    <div className="grid items-end gap-3 md:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]">
+                    <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
                         <TicketField
                             value={form.data.ticket}
                             onChange={(value) => form.setData('ticket', value)}

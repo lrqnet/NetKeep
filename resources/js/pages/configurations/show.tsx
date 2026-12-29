@@ -245,7 +245,7 @@ export default function ConfigurationShow({
                     </div>
                 )}
 
-                <div className="grid items-start gap-6 xl:grid-cols-[280px_1fr]">
+                <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[280px_minmax(0,1fr)]">
                     <Card className="gap-3 py-5">
                         <CardHeader>
                             <CardTitle className="flex items-center gap-2 text-base">
@@ -327,7 +327,7 @@ export default function ConfigurationShow({
                         <CardContent className="px-0">
                             {comparing && (
                                 <div className="space-y-3 border-b p-4">
-                                    <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                         {[
                                             {
                                                 label: t(
@@ -398,7 +398,10 @@ export default function ConfigurationShow({
                                         </p>
                                     )}
                                     {diff !== null && (
-                                        <pre className="max-h-[60vh] overflow-auto rounded-md bg-muted p-4 text-xs">
+                                        <pre
+                                            tabIndex={0}
+                                            className="max-h-[60vh] overflow-auto rounded-md bg-muted p-4 text-xs"
+                                        >
                                             {diff || t('config.no_changes')}
                                         </pre>
                                     )}
@@ -421,7 +424,10 @@ export default function ConfigurationShow({
                                     )}
                                 </div>
                             )}
-                            <pre className="max-h-[72vh] overflow-auto bg-[#07111f] p-5 font-mono text-xs leading-5 text-slate-200">
+                            <pre
+                                tabIndex={0}
+                                className="max-h-[72vh] overflow-auto bg-sidebar p-5 font-mono text-xs leading-5 text-sidebar-foreground"
+                            >
                                 {historyUnavailable
                                     ? t('config.history_unavailable_content')
                                     : content || t('config.awaiting_first')}

@@ -110,10 +110,22 @@ export const dashboardMessages = defineMessages({
         fr: 'Moteur indisponible',
     },
     'dashboard.engine_nodes': {
-        en: '{{count}} nodes loaded by the engine',
-        pt_BR: '{{count}} nós carregados pelo motor',
-        es: '{{count}} nodos cargados por el motor',
-        fr: '{{count}} nœuds chargés par le moteur',
+        en: '{{count}} devices loaded by the engine',
+        pt_BR: '{{count}} equipamentos carregados pelo motor',
+        es: '{{count}} equipos cargados por el motor',
+        fr: '{{count}} équipements chargés par le moteur',
+    },
+    'dashboard.engine_nodes_one': {
+        en: '{{count}} device loaded by the engine',
+        pt_BR: '{{count}} equipamento carregado pelo motor',
+        es: '{{count}} equipo cargado por el motor',
+        fr: '{{count}} équipement chargé par le moteur',
+    },
+    'dashboard.engine_nodes_zero': {
+        en: '{{count}} devices loaded by the engine',
+        pt_BR: '{{count}} equipamentos carregados pelo motor',
+        es: '{{count}} equipos cargados por el motor',
+        fr: '{{count}} équipements chargés par le moteur',
     },
     'dashboard.engine_hint': {
         en: 'Check the container and internal network.',
@@ -242,6 +254,18 @@ export const dashboardMessages = defineMessages({
         fr: 'Si les réapprovisionnements immédiats échouent, la répartition s’exécute toutes les {{cadence}} s. L’estimation utilise jusqu’à {{limit}} emplacements par site attribué, les délais d’expiration des équipements, les durées observées et les délais de file d’attente.',
     },
     'coverage.samples': {
+        en: 'Sample of {{count}} recent scheduled runs in 24 h',
+        pt_BR: 'Amostra de {{count}} coletas agendadas recentes em 24 h',
+        es: 'Muestra de {{count}} recolecciones programadas recientes en 24 h',
+        fr: 'Échantillon de {{count}} exécutions planifiées récentes en 24 h',
+    },
+    'coverage.samples_one': {
+        en: 'Sample of {{count}} recent scheduled run in 24 h',
+        pt_BR: 'Amostra de {{count}} coleta agendada recente em 24 h',
+        es: 'Muestra de {{count}} recolección programada reciente en 24 h',
+        fr: 'Échantillon de {{count}} exécution planifiée récente en 24 h',
+    },
+    'coverage.samples_zero': {
         en: 'Sample of {{count}} recent scheduled runs in 24 h',
         pt_BR: 'Amostra de {{count}} coletas agendadas recentes em 24 h',
         es: 'Muestra de {{count}} recolecciones programadas recientes en 24 h',

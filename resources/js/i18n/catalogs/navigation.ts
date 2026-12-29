@@ -73,6 +73,30 @@ export const navigationMessages = defineMessages({
         es: 'Actualizaciones',
         fr: 'Mises à jour',
     },
+    'nav.group.operations': {
+        en: 'Operations',
+        pt_BR: 'Operação',
+        es: 'Operación',
+        fr: 'Exploitation',
+    },
+    'nav.group.inventory': {
+        en: 'Inventory',
+        pt_BR: 'Inventário',
+        es: 'Inventario',
+        fr: 'Inventaire',
+    },
+    'nav.group.administration': {
+        en: 'Administration',
+        pt_BR: 'Administração',
+        es: 'Administración',
+        fr: 'Administration',
+    },
+    'nav.group.account': {
+        en: 'Account',
+        pt_BR: 'Conta',
+        es: 'Cuenta',
+        fr: 'Compte',
+    },
     'nav.settings': {
         en: 'Settings',
         pt_BR: 'Preferências',

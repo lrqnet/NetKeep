@@ -13,11 +13,13 @@ import {
     KeyRound,
     Settings2,
     ShieldCheck,
+    UserCog,
     Users,
 } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavFooter } from '@/components/nav-footer';
 import { NavMain } from '@/components/nav-main';
+import type { NavGroup } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
 import {
     Sidebar,
@@ -37,56 +39,95 @@ export function AppSidebar() {
     const managesSystem = ['owner', 'administrator'].includes(auth.user.role);
     const isOwner = auth.user.role === 'owner';
 
-    const mainNavItems: NavItem[] = [
-        { title: t('nav.overview'), href: '/dashboard', icon: Gauge },
-        { title: t('nav.devices'), href: '/devices', icon: Cable },
-        ...(managesSystem
-            ? [
-                  {
-                      title: t('nav.credentials'),
-                      href: '/credentials',
-                      icon: KeyRound,
-                  },
-                  {
-                      title: t('nav.catalog'),
-                      href: '/catalog',
-                      icon: Library,
-                  },
-                  { title: t('nav.models'), href: '/models', icon: Boxes },
-                  {
-                      title: t('nav.integrations'),
-                      href: '/integrations',
-                      icon: Network,
-                  },
-                  {
-                      title: t('nav.notifications'),
-                      href: '/notifications',
-                      icon: BellRing,
-                  },
-                  {
-                      title: t('nav.data_protection'),
-                      href: '/data-protection',
-                      icon: CloudCog,
-                  },
-                  { title: t('nav.users'), href: '/users', icon: Users },
-                  { title: t('nav.audit'), href: '/audit', icon: FileClock },
-                  { title: t('nav.system'), href: '/system', icon: Settings2 },
-                  ...(isOwner
-                      ? [
-                            {
-                                title: t('nav.updates'),
-                                href: '/updates',
-                                icon: ShieldCheck,
-                                badge: netkeep.update?.available ?? false,
-                            },
-                        ]
-                      : []),
-              ]
-            : []),
+    const navGroups: NavGroup[] = [
         {
-            title: t('nav.settings'),
-            href: '/settings/profile',
-            icon: Settings2,
+            label: t('nav.group.operations'),
+            items: [
+                { title: t('nav.overview'), href: '/dashboard', icon: Gauge },
+                ...(managesSystem
+                    ? [
+                          {
+                              title: t('nav.notifications'),
+                              href: '/notifications',
+                              icon: BellRing,
+                          },
+                          {
+                              title: t('nav.audit'),
+                              href: '/audit',
+                              icon: FileClock,
+                          },
+                      ]
+                    : []),
+            ],
+        },
+        {
+            label: t('nav.group.inventory'),
+            items: [
+                { title: t('nav.devices'), href: '/devices', icon: Cable },
+                ...(managesSystem
+                    ? [
+                          {
+                              title: t('nav.credentials'),
+                              href: '/credentials',
+                              icon: KeyRound,
+                          },
+                          {
+                              title: t('nav.catalog'),
+                              href: '/catalog',
+                              icon: Library,
+                          },
+                          {
+                              title: t('nav.models'),
+                              href: '/models',
+                              icon: Boxes,
+                          },
+                          {
+                              title: t('nav.integrations'),
+                              href: '/integrations',
+                              icon: Network,
+                          },
+                      ]
+                    : []),
+            ],
+        },
+        {
+            label: t('nav.group.administration'),
+            items: managesSystem
+                ? [
+                      {
+                          title: t('nav.data_protection'),
+                          href: '/data-protection',
+                          icon: CloudCog,
+                      },
+                      { title: t('nav.users'), href: '/users', icon: Users },
+                      {
+                          title: t('nav.system'),
+                          href: '/system',
+                          icon: Settings2,
+                      },
+                      ...(isOwner
+                          ? [
+                                {
+                                    title: t('nav.updates'),
+                                    href: '/updates',
+                                    icon: ShieldCheck,
+                                    badge: netkeep.update?.available ?? false,
+                                },
+                            ]
+                          : []),
+                  ]
+                : [],
+        },
+        {
+            label: t('nav.group.account'),
+            items: [
+                {
+                    title: t('nav.settings'),
+                    href: '/settings/profile',
+                    activePath: '/settings',
+                    icon: UserCog,
+                },
+            ],
         },
     ];
     const footerNavItems: NavItem[] = [
@@ -116,7 +157,7 @@ export function AppSidebar() {
                 </SidebarMenu>
             </SidebarHeader>
             <SidebarContent>
-                <NavMain items={mainNavItems} />
+                <NavMain groups={navGroups} />
                 {isOwner && netkeep.update?.available && (
                     <Link
                         href="/updates"

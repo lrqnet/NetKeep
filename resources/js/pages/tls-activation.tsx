@@ -1,8 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { LoaderCircle, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import AppLogoIcon from '@/components/app-logo-icon';
-import { LanguageSelector } from '@/components/language-selector';
+import { BrandHeader } from '@/components/brand-header';
 import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
 
@@ -53,17 +52,9 @@ export default function TlsActivation({
     return (
         <>
             <Head title={t('setup.tls_activation_title')} />
-            <main className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10 dark:bg-[#07111f]">
-                <div className="w-full max-w-lg rounded-2xl border bg-background p-8 text-center shadow-xl shadow-slate-950/5">
-                    <div className="mb-8 flex items-center justify-between gap-4">
-                        <span className="flex items-center gap-3 font-semibold">
-                            <span className="grid size-11 place-items-center rounded-xl bg-emerald-500 text-slate-950">
-                                <AppLogoIcon className="size-8" />
-                            </span>
-                            NetKeep
-                        </span>
-                        <LanguageSelector />
-                    </div>
+            <main className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10 dark:bg-background">
+                <div className="w-full max-w-lg rounded-2xl border bg-card p-6 text-center shadow-xl shadow-slate-950/5 sm:p-8">
+                    <BrandHeader className="mb-8" />
                     <span className="mx-auto grid size-14 place-items-center rounded-full bg-emerald-500/10 text-emerald-600">
                         {ready ? (
                             <ShieldCheck className="size-7" />

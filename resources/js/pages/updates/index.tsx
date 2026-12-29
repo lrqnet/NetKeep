@@ -160,7 +160,7 @@ export default function UpdatesIndex({
                         />
                     )}
 
-                <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+                <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
                     <Card>
                         <CardHeader>
                             <CardTitle className="flex flex-wrap items-center justify-between gap-3">
@@ -169,7 +169,7 @@ export default function UpdatesIndex({
                             </CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-5">
-                            <div className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-4 rounded-lg border p-4 sm:grid-cols-2">
                                 <VersionValue
                                     label={t('updates.current_version')}
                                     value={`v${release.current.replace(/^v/, '')}`}
@@ -223,7 +223,10 @@ export default function UpdatesIndex({
                             {release.candidate && (
                                 <div className="space-y-2 rounded-lg border p-4 text-sm">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <Badge variant="outline">
+                                        <Badge
+                                            variant="outline"
+                                            className="max-w-full whitespace-normal"
+                                        >
                                             {release.compatibility ===
                                             'major_upgrade'
                                                 ? t('updates.major_release')
@@ -433,7 +436,7 @@ function OperationProgress({
                 </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-                <div className="grid gap-3 rounded-lg border p-4 text-sm sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 rounded-lg border p-4 text-sm sm:grid-cols-3">
                     <div>
                         <p className="text-xs text-muted-foreground">
                             {t('updates.elapsed_label')}
@@ -474,7 +477,7 @@ function OperationProgress({
                         </AlertDescription>
                     </Alert>
                 )}
-                <ol className="grid gap-3 md:grid-cols-6">
+                <ol className="grid grid-cols-1 gap-3 md:grid-cols-6">
                     {steps.map((step, index) => {
                         const complete =
                             operation.status === 'succeeded' ||
@@ -726,7 +729,7 @@ function AutomaticPolicy({
                                 </div>
                                 <InputError message={errors.days} />
                             </fieldset>
-                            <div className="grid gap-4 sm:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                 <TimeField
                                     name="window_start"
                                     label={t('updates.window_start')}
@@ -870,7 +873,7 @@ function UpdateDialog({
                             value={`v${candidate.replace(/^v/, '')}`}
                         />
                     </div>
-                    <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                    <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                         <div>
                             <dt className="text-muted-foreground">
                                 {t('updates.compatibility')}

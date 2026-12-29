@@ -13,7 +13,12 @@ import {
     TransportSelect,
 } from '@/components/device-fields';
 import { FormField } from '@/components/admin-form';
-import { intervalRisk, timeoutRisk } from '@/components/collection-risk';
+import {
+    highestRisk,
+    intervalRisk,
+    riskPanelStyles,
+    timeoutRisk,
+} from '@/components/collection-risk';
 import { DeviceCollectionHistory } from '@/components/device-collection-history';
 import { PageHeader } from '@/components/page-header';
 import { Badge } from '@/components/ui/badge';
@@ -83,6 +88,8 @@ export default function EditDevice({
     const [activeTab, setActiveTab] = useState<DeviceTab>(initialTab);
     const intervalLevel = intervalRisk(interval);
     const timeoutLevel = timeoutRisk(timeout);
+    const riskStyle =
+        riskPanelStyles[highestRisk([intervalLevel, timeoutLevel])];
     const selectTab = (tab: DeviceTab): void => {
         setActiveTab(tab);
         const url = new URL(window.location.href);
@@ -171,10 +178,14 @@ export default function EditDevice({
                         aria-labelledby="device-configuration-tab"
                         className="space-y-6"
                     >
-                        <Card className="mx-auto w-full max-w-4xl border-red-500/50 bg-red-500/5">
-                            <CardContent className="flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between">
-                                <div>
-                                    <p className="flex items-center gap-2 font-medium text-red-700 dark:text-red-300">
+                        <Card
+                            className={`mx-auto w-full max-w-4xl ${riskStyle.container}`}
+                        >
+                            <CardContent className="flex flex-col gap-4 py-5 lg:flex-row lg:items-center lg:justify-between">
+                                <div className="min-w-0">
+                                    <p
+                                        className={`flex items-center gap-2 font-medium ${riskStyle.title}`}
+                                    >
                                         <AlertTriangle className="size-4" />
                                         {t('devices.collection_risk_title')}
                                     </p>
@@ -224,6 +235,7 @@ export default function EditDevice({
                                                 : `/devices/${device.id}/approve`
                                         }
                                         method="post"
+                                        className="shrink-0"
                                     >
                                         {({ processing }) => (
                                             <Button
@@ -277,7 +289,7 @@ export default function EditDevice({
                                     <Form
                                         action={`/devices/${device.id}`}
                                         method="put"
-                                        className="grid gap-5 md:grid-cols-2"
+                                        className="grid grid-cols-1 gap-5 md:grid-cols-2"
                                     >
                                         {({ processing, errors }) => (
                                             <>

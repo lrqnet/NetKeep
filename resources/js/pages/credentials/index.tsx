@@ -26,7 +26,7 @@ export default function CredentialsIndex({
 }: {
     profiles: Profile[];
 }) {
-    const { t, formatNumber } = useI18n();
+    const { t } = useI18n();
 
     return (
         <>
@@ -38,8 +38,8 @@ export default function CredentialsIndex({
                     description={t('credentials.description')}
                 />
 
-                <div className="grid items-start gap-6 xl:grid-cols-[1fr_380px]">
-                    <div className="grid gap-4 md:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         {profiles.length === 0 ? (
                             <Card className="md:col-span-2">
                                 <CardContent className="py-10 text-center">
@@ -96,9 +96,7 @@ export default function CredentialsIndex({
                                         <div className="mt-5 flex items-center justify-between border-t pt-4 text-xs text-muted-foreground">
                                             <span>
                                                 {t('credentials.device_count', {
-                                                    total: formatNumber(
-                                                        profile.devices_count,
-                                                    ),
+                                                    count: profile.devices_count,
                                                 })}
                                             </span>
                                             <Button

@@ -111,7 +111,7 @@ export default function DevicesIndex({
     canManage: boolean;
     canApprove: boolean;
 }) {
-    const { t, formatNumber, formatDateTime } = useI18n();
+    const { t, formatDateTime } = useI18n();
     const { errors } = usePage().props;
     const [collectionDevice, setCollectionDevice] = useState<Device | null>(
         null,
@@ -125,10 +125,17 @@ export default function DevicesIndex({
                     eyebrow={t('devices.inventory')}
                     title={t('devices.title')}
                     description={t('devices.count_description', {
-                        total: formatNumber(devices.total),
+                        count: devices.total,
                     })}
                     actions={
                         <>
+                            {canManage && (
+                                <Button asChild className="xl:hidden">
+                                    <a href="#new-device">
+                                        <Plus /> {t('devices.new')}
+                                    </a>
+                                </Button>
+                            )}
                             <Button variant="outline" asChild>
                                 <a href="/devices/export">
                                     <Download /> {t('devices.export_csv')}
@@ -176,7 +183,7 @@ export default function DevicesIndex({
                 )}
 
                 <div
-                    className={`grid items-start gap-6 ${canManage ? 'xl:grid-cols-[1fr_360px]' : ''}`}
+                    className={`grid grid-cols-1 items-start gap-6 ${canManage ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}
                 >
                     <Card className="gap-0 overflow-hidden py-0">
                         <CardHeader className="border-b py-4">
@@ -558,7 +565,10 @@ export default function DevicesIndex({
                     </Card>
 
                     {canManage && (
-                        <Card className="sticky top-4 gap-4 py-5">
+                        <Card
+                            id="new-device"
+                            className="scroll-mt-4 gap-4 py-5 xl:sticky xl:top-4"
+                        >
                             <CardHeader>
                                 <CardTitle className="flex items-center gap-2 text-base">
                                     <Plus className="size-4 text-emerald-600" />

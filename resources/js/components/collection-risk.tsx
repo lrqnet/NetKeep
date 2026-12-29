@@ -38,3 +38,34 @@ export function RiskCard({
         </div>
     );
 }
+
+const riskOrder: RiskLevel[] = ['normal', 'warning', 'critical'];
+
+export function highestRisk(levels: RiskLevel[]): RiskLevel {
+    return levels.reduce<RiskLevel>(
+        (highest, level) =>
+            riskOrder.indexOf(level) > riskOrder.indexOf(highest)
+                ? level
+                : highest,
+        'normal',
+    );
+}
+
+// Panels stay neutral while every value is normal, so red is reserved for real risk.
+export const riskPanelStyles: Record<
+    RiskLevel,
+    { container: string; title: string }
+> = {
+    normal: {
+        container: 'border-border bg-muted/30',
+        title: 'text-foreground',
+    },
+    warning: {
+        container: 'border-amber-500/40 bg-amber-500/5',
+        title: 'text-amber-800 dark:text-amber-300',
+    },
+    critical: {
+        container: 'border-red-500/50 bg-red-500/5',
+        title: 'text-red-700 dark:text-red-300',
+    },
+};

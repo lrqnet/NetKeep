@@ -1,6 +1,6 @@
 import { Link } from '@inertiajs/react';
 import type { PropsWithChildren } from 'react';
-import Heading from '@/components/heading';
+import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/hooks/use-current-url';
@@ -31,14 +31,15 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
     const { t } = useI18n();
 
     return (
-        <div className="px-4 py-6">
-            <Heading
+        <div className="flex flex-1 flex-col gap-6 p-4 md:p-6">
+            <PageHeader
+                eyebrow={t('nav.group.account')}
                 title={t('settings.title')}
                 description={t('settings.description')}
             />
 
             <div className="flex flex-col lg:flex-row lg:space-x-12">
-                <aside className="w-full max-w-xl lg:w-48">
+                <aside className="mb-6 w-full max-w-xl lg:mb-0 lg:w-48">
                     <nav
                         className="flex flex-col space-y-1 space-x-0"
                         aria-label={t('settings.title')}
@@ -66,7 +67,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
                     </nav>
                 </aside>
 
-                <Separator className="my-6 lg:hidden" />
+                <Separator className="mb-6 lg:hidden" />
 
                 <div className="flex-1 md:max-w-2xl">
                     <section className="max-w-xl space-y-12">

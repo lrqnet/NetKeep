@@ -68,7 +68,7 @@ export default function IntegrationsIndex({
                         title={t('integrations.conflicts')}
                         description={t('integrations.conflicts_description')}
                     >
-                        <div className="grid gap-4 lg:grid-cols-2">
+                        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                             {inventoryConflicts.data.map((conflict) => (
                                 <Card key={conflict.id}>
                                     <CardHeader>
@@ -155,7 +155,7 @@ export default function IntegrationsIndex({
                     title={t('integrations.inventory')}
                     description={t('integrations.inventory_description')}
                 >
-                    <div className="grid min-w-0 gap-4 xl:grid-cols-2">
+                    <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-2">
                         {inventorySources.data.map((source) => (
                             <Card
                                 key={source.id}
@@ -407,7 +407,7 @@ export default function IntegrationsIndex({
                                     method="post"
                                     resetOnSuccess
                                     options={{ preserveScroll: true }}
-                                    className="grid gap-4 sm:grid-cols-2"
+                                    className="grid grid-cols-1 gap-4 sm:grid-cols-2"
                                 >
                                     {({ processing, errors }) => (
                                         <>

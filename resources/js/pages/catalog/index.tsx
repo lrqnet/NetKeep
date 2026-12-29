@@ -74,7 +74,7 @@ export default function CatalogIndex({
                         {t('users.search_button')}
                     </Button>
                 </Form>
-                <div className="grid gap-6 xl:grid-cols-2">
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
                     <CatalogCard
                         title={t('catalog.sites')}
                         icon={MapPin}
@@ -138,7 +138,7 @@ export default function CatalogIndex({
                             color: tag.color,
                         }))}
                         fields={
-                            <div className="grid grid-cols-[1fr_80px] gap-3">
+                            <div className="grid grid-cols-[minmax(0,1fr)_80px] gap-3">
                                 <FormField
                                     label={t('common.name')}
                                     name="name"
@@ -296,6 +296,7 @@ function CatalogCard({
                                     variant="ghost"
                                     size="icon"
                                     title={t('common.remove')}
+                                    aria-label={`${t('common.remove')}: ${item.name}`}
                                     onClick={() => {
                                         if (
                                             confirm(

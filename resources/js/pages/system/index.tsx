@@ -13,7 +13,9 @@ import { FormField, NativeSelect } from '@/components/admin-form';
 import {
     RiskCard,
     concurrencyRisk,
+    highestRisk,
     intervalRisk,
+    riskPanelStyles,
     timeoutRisk,
 } from '@/components/collection-risk';
 import { CapacitySummary } from '@/components/collection-coverage';
@@ -62,6 +64,14 @@ export default function SystemSettings({
     const [concurrency, setConcurrency] = useState(
         organization.settings?.collection_concurrency ?? 5,
     );
+    const collectionRiskStyle =
+        riskPanelStyles[
+            highestRisk([
+                intervalRisk(interval),
+                timeoutRisk(timeout),
+                concurrencyRisk(concurrency),
+            ])
+        ];
 
     return (
         <>
@@ -72,16 +82,18 @@ export default function SystemSettings({
                     title={t('system.heading')}
                     description={t('system.description')}
                 />
-                <Card className="border-red-500/50 bg-red-500/5">
+                <Card className={collectionRiskStyle.container}>
                     <CardHeader>
-                        <CardTitle className="flex items-center gap-2 text-base text-red-700 dark:text-red-300">
+                        <CardTitle
+                            className={`flex items-center gap-2 text-base ${collectionRiskStyle.title}`}
+                        >
                             <ShieldAlert className="size-5" />
                             {t('system.collection_security')}
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-3 text-sm leading-6">
                         <p>{t('system.collection_security_description')}</p>
-                        <div className="grid gap-3 sm:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                             <RiskCard
                                 label={t('system.default_interval')}
                                 level={intervalRisk(interval)}
@@ -108,7 +120,7 @@ export default function SystemSettings({
                     method="put"
                     encType="multipart/form-data"
                     options={{ preserveScroll: true }}
-                    className="grid items-start gap-6 xl:grid-cols-2"
+                    className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2"
                 >
                     {({ processing, errors }) => (
                         <>
@@ -127,7 +139,7 @@ export default function SystemSettings({
                                         error={errors.name}
                                         required
                                     />
-                                    <div className="grid gap-4 sm:grid-cols-2">
+                                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                                         <NativeSelect
                                             label={t('system.default_language')}
                                             name="locale"
@@ -166,7 +178,9 @@ export default function SystemSettings({
                                         label={t('system.https_domain')}
                                         name="domain"
                                         defaultValue={organization.domain ?? ''}
-                                        placeholder="netkeep.exemplo.com"
+                                        placeholder={t(
+                                            'common.domain_placeholder',
+                                        )}
                                         error={errors.domain}
                                     />
                                     <FormField
@@ -313,14 +327,14 @@ export default function SystemSettings({
                             <p className="text-sm leading-6 text-muted-foreground">
                                 {t('system.dangerous_features_description')}
                             </p>
-                            <div className="grid gap-3 md:grid-cols-2">
+                            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                                 {Object.entries(dangerousFeatures).map(
                                     ([feature, enabled]) => (
                                         <div
                                             key={feature}
-                                            className="flex items-center justify-between gap-4 rounded-lg border p-4"
+                                            className="flex flex-wrap items-center justify-between gap-4 rounded-lg border p-4"
                                         >
-                                            <div>
+                                            <div className="min-w-0">
                                                 <p className="text-sm font-medium">
                                                     {t(
                                                         `system.dangerous.${feature}` as Parameters<
@@ -343,7 +357,7 @@ export default function SystemSettings({
                                                 variant={
                                                     enabled
                                                         ? 'outline'
-                                                        : 'destructive'
+                                                        : 'destructive-outline'
                                                 }
                                                 size="sm"
                                                 onClick={() => {

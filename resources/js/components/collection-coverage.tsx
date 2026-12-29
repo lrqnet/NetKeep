@@ -82,18 +82,18 @@ export function CapacitySummary({
             </div>
             <p>
                 {t('system.capacity_estimate', {
-                    devices: capacity.deviceCount,
+                    count: capacity.deviceCount,
                     cycle,
                     interval: windowSeconds,
                 })}
             </p>
-            <p className="text-xs text-neutral-700 dark:text-neutral-300">
+            <p className="text-xs text-foreground/80">
                 {t('coverage.scenario', {
                     cadence: capacity.cadence,
                     limit: capacity.siteLimit,
                 })}
             </p>
-            <p className="text-xs text-neutral-700 dark:text-neutral-300">
+            <p className="text-xs text-foreground/80">
                 {t('coverage.wait')} {seconds(capacity.waitP95)} ·{' '}
                 {t('coverage.duration')} {seconds(capacity.durationP95)} ·{' '}
                 {t('coverage.oldest')} {seconds(capacity.oldestWait)} ·{' '}

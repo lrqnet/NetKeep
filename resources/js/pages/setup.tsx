@@ -10,12 +10,13 @@ import {
 import { useState } from 'react';
 import {
     RiskCard,
+    highestRisk,
     intervalRisk,
+    riskPanelStyles,
     timeoutRisk,
 } from '@/components/collection-risk';
-import AppLogoIcon from '@/components/app-logo-icon';
+import { BrandHeader } from '@/components/brand-header';
 import InputError from '@/components/input-error';
-import { LanguageSelector } from '@/components/language-selector';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -47,28 +48,22 @@ export default function Setup({ organization, timezones }: Props) {
     const [timeout, setTimeoutValue] = useState(
         organization?.settings?.default_timeout ?? 20,
     );
+    const collectionRiskStyle =
+        riskPanelStyles[
+            highestRisk([intervalRisk(interval), timeoutRisk(timeout)])
+        ];
 
     return (
         <>
             <Head title={t('setup.head_title')} />
-            <main className="min-h-screen bg-slate-50 px-4 py-10 dark:bg-[#07111f]">
+            <main className="min-h-screen bg-slate-50 px-4 py-10 dark:bg-background">
                 <div className="mx-auto max-w-3xl">
-                    <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                            <span className="grid size-11 place-items-center rounded-xl bg-emerald-500 text-slate-950">
-                                <AppLogoIcon className="size-8" />
-                            </span>
-                            <div>
-                                <p className="font-semibold">NetKeep</p>
-                                <p className="text-sm text-muted-foreground">
-                                    {t('setup.assistant')}
-                                </p>
-                            </div>
-                        </div>
-                        <LanguageSelector />
-                    </div>
+                    <BrandHeader
+                        subtitle={t('setup.assistant')}
+                        className="mb-8"
+                    />
 
-                    <div className="overflow-hidden rounded-2xl border bg-background shadow-xl shadow-slate-950/5">
+                    <div className="overflow-hidden rounded-2xl border bg-card shadow-xl shadow-slate-950/5">
                         <div className="border-b px-6 py-7 sm:px-8">
                             <p className="text-xs font-semibold tracking-wider text-emerald-600 uppercase">
                                 {t('setup.single_step')}
@@ -95,8 +90,12 @@ export default function Setup({ organization, timezones }: Props) {
                                         name="locale"
                                         value={selectedLocale}
                                     />
-                                    <div className="rounded-xl border border-red-500/50 bg-red-500/5 p-4 text-sm">
-                                        <p className="flex items-center gap-2 font-medium text-red-700 dark:text-red-300">
+                                    <div
+                                        className={`rounded-xl border p-4 text-sm ${collectionRiskStyle.container}`}
+                                    >
+                                        <p
+                                            className={`flex items-center gap-2 font-medium ${collectionRiskStyle.title}`}
+                                        >
                                             <ShieldAlert className="size-4" />
                                             {t('setup.collection_security')}
                                         </p>
@@ -105,7 +104,7 @@ export default function Setup({ organization, timezones }: Props) {
                                                 'setup.collection_security_description',
                                             )}
                                         </p>
-                                        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
                                             <RiskCard
                                                 label={t(
                                                     'setup.collection_interval',
@@ -118,7 +117,7 @@ export default function Setup({ organization, timezones }: Props) {
                                             />
                                         </div>
                                     </div>
-                                    <div className="grid gap-5 sm:grid-cols-2">
+                                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                                         <div className="space-y-2 sm:col-span-2">
                                             <Label htmlFor="name">
                                                 <Building2 className="size-4" />
@@ -197,7 +196,9 @@ export default function Setup({ organization, timezones }: Props) {
                                                 defaultValue={
                                                     organization?.domain ?? ''
                                                 }
-                                                placeholder="netkeep.seudominio.com.br"
+                                                placeholder={t(
+                                                    'common.domain_placeholder',
+                                                )}
                                             />
                                             <p className="text-xs text-muted-foreground">
                                                 {t('setup.domain_hint')}

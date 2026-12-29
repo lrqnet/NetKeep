@@ -7,6 +7,24 @@ export const commonMessages = defineMessages({
         es: 'Habilitar',
         fr: 'Activer',
     },
+    'common.choose_file': {
+        en: 'Choose file',
+        pt_BR: 'Escolher arquivo',
+        es: 'Elegir archivo',
+        fr: 'Choisir un fichier',
+    },
+    'common.no_file_selected': {
+        en: 'No file selected',
+        pt_BR: 'Nenhum arquivo selecionado',
+        es: 'Ningún archivo seleccionado',
+        fr: 'Aucun fichier sélectionné',
+    },
+    'common.domain_placeholder': {
+        en: 'netkeep.example.com',
+        pt_BR: 'netkeep.exemplo.com.br',
+        es: 'netkeep.ejemplo.com',
+        fr: 'netkeep.exemple.fr',
+    },
     'common.disable': {
         en: 'Disable',
         pt_BR: 'Desabilitar',
@@ -133,12 +151,6 @@ export const commonMessages = defineMessages({
         pt_BR: 'Sistema',
         es: 'Sistema',
         fr: 'Système',
-    },
-    'common.platform': {
-        en: 'Platform',
-        pt_BR: 'Plataforma',
-        es: 'Plataforma',
-        fr: 'Plateforme',
     },
     'common.loading': {
         en: 'Loading',

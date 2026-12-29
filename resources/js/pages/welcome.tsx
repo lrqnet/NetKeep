@@ -55,7 +55,7 @@ export default function Welcome({ installed }: { installed: boolean }) {
                 </header>
 
                 <main>
-                    <section className="mx-auto grid max-w-7xl gap-16 px-6 pt-16 pb-24 lg:grid-cols-[1.08fr_.92fr] lg:px-8 lg:pt-24">
+                    <section className="mx-auto grid max-w-7xl grid-cols-1 gap-16 px-6 pt-16 pb-24 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,.92fr)] lg:px-8 lg:pt-24">
                         <div>
                             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-sm text-emerald-300">
                                 <ShieldCheck className="size-4" />
@@ -226,7 +226,7 @@ export default function Welcome({ installed }: { installed: boolean }) {
                     </section>
 
                     <section className="border-t border-white/10 bg-white/[.025]">
-                        <div className="mx-auto grid max-w-7xl gap-8 px-6 py-16 md:grid-cols-3 lg:px-8">
+                        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-8 px-6 py-16 md:grid-cols-3 lg:px-8">
                             {[
                                 {
                                     icon: Network,

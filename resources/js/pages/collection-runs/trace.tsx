@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { AlertTriangle, ArrowLeft, Download } from 'lucide-react';
+import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useI18n } from '@/i18n';
@@ -25,28 +26,37 @@ export default function CollectionTrace({
                 title={t('collections.trace_title', { name: run.device_name })}
             />
             <div className="flex flex-1 flex-col gap-5 p-4 md:p-6">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <Button variant="outline" asChild>
-                        <Link href={`/devices/${run.device_id}/edit`}>
-                            <ArrowLeft /> {t('devices.back')}
-                        </Link>
-                    </Button>
-                    <Button variant="outline" asChild>
-                        <a href={`/collection-runs/${run.uuid}/trace/download`}>
-                            <Download /> {t('collections.download_trace')}
-                        </a>
-                    </Button>
-                </div>
+                <PageHeader
+                    eyebrow={t('devices.inventory')}
+                    title={t('collections.trace_title', {
+                        name: run.device_name,
+                    })}
+                    actions={
+                        <>
+                            <Button variant="outline" asChild>
+                                <Link href={`/devices/${run.device_id}/edit`}>
+                                    <ArrowLeft /> {t('devices.back')}
+                                </Link>
+                            </Button>
+                            <Button variant="outline" asChild>
+                                <a
+                                    href={`/collection-runs/${run.uuid}/trace/download`}
+                                >
+                                    <Download />{' '}
+                                    {t('collections.download_trace')}
+                                </a>
+                            </Button>
+                        </>
+                    }
+                />
                 <Card className="border-red-500/50 bg-red-500/5">
                     <CardHeader>
                         <CardTitle className="flex items-center gap-2 text-red-700 dark:text-red-300">
                             <AlertTriangle className="size-5" />
-                            {t('collections.trace_title', {
-                                name: run.device_name,
-                            })}
+                            {t('collections.raw_trace_title')}
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-2 text-sm text-muted-foreground">
+                    <CardContent className="space-y-2 text-sm text-foreground/80">
                         <p>{t('collections.raw_trace_warning')}</p>
                         <p>
                             {t('collections.expires', {

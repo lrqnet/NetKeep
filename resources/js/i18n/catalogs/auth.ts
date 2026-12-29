@@ -283,12 +283,6 @@ export const authMessages = defineMessages({
         es: 'Usar un código de autenticación',
         fr: 'Utiliser un code d’authentification',
     },
-    'auth.or_you_can': {
-        en: 'or you can',
-        pt_BR: 'ou você pode',
-        es: 'o puedes',
-        fr: 'ou vous pouvez',
-    },
     'auth.continue': {
         en: 'Continue',
         pt_BR: 'Continuar',

@@ -7,8 +7,10 @@ use App\Exceptions\ActionFailed;
 use App\Models\ApiApprovalRequest;
 use App\Models\ApiToken;
 use App\Models\Device;
+use App\Models\OAuthClient;
 use App\Models\User;
 use App\Services\ApprovalService;
+use App\Support\Api\ApprovalChanges;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -23,17 +25,20 @@ class ApprovalRequestController extends Controller
         $pending = ApiApprovalRequest::query()
             ->where('status', ApprovalStatus::Pending)
             ->where('expires_at', '>', now())
-            ->with(['requester:id,name,email', 'subject'])
+            ->with(['requester:id,name,email,role', 'subject'])
             ->orderBy('id')
             ->get();
         $recent = ApiApprovalRequest::query()
             ->where(fn ($query) => $query->where('status', '!=', ApprovalStatus::Pending)->orWhere('expires_at', '<=', now()))
-            ->with(['requester:id,name,email', 'decider:id,name', 'subject'])
+            ->with(['requester:id,name,email,role', 'decider:id,name', 'subject'])
             ->latest('id')
             ->limit(50)
             ->get();
         $tokens = ApiToken::query()
             ->whereIn('id', $pending->concat($recent)->pluck('api_token_id')->filter()->unique())
+            ->pluck('name', 'id');
+        $clients = OAuthClient::query()
+            ->whereIn('id', $pending->concat($recent)->pluck('oauth_client_id')->filter()->unique())
             ->pluck('name', 'id');
 
         $present = fn (ApiApprovalRequest $approval): array => [
@@ -44,7 +49,8 @@ class ApprovalRequestController extends Controller
             'reason' => $approval->reason,
             'origin' => $approval->origin,
             'tokenName' => $approval->api_token_id !== null ? ($tokens[$approval->api_token_id] ?? null) : null,
-            'oauthClient' => $approval->oauth_client_id,
+            'oauthClient' => $approval->oauth_client_id !== null ? ($clients[$approval->oauth_client_id] ?? $approval->oauth_client_id) : null,
+            'changes' => ApprovalChanges::for($approval),
             'ipAddress' => $approval->ip_address,
             'requester' => $approval->requester ? ['name' => $approval->requester->name, 'email' => $approval->requester->email] : null,
             'decidedBy' => $approval->decider?->name,
@@ -52,7 +58,7 @@ class ApprovalRequestController extends Controller
             'expiresAt' => $approval->expires_at->toIso8601String(),
             'decidedAt' => $approval->decided_at?->toIso8601String(),
             'result' => $approval->result,
-            'canDecide' => $user->role->atLeast($approval->action->requiredRole()),
+            'canDecide' => ApprovalService::canDecide($approval, $user),
         ];
 
         return Inertia::render('approvals/index', [

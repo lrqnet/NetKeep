@@ -29,11 +29,18 @@ const statuses = {
     executed: 'api.executed',
     failed: 'api.failed',
 } as const;
+type Change = {
+    field: string;
+    requested: string | null;
+    current: string | null;
+    secret: boolean;
+};
 type RequestItem = {
     id: string;
     action: keyof typeof actions;
     subject: { name: string | null; id: number | null; type: string | null };
     reason: string | null;
+    changes: Change[];
     origin: string;
     tokenName: string | null;
     oauthClient: string | null;
@@ -49,6 +56,63 @@ type Decision = RequestItem & {
     decidedAt: string | null;
     result: { message?: string } | null;
 };
+
+function Changes({ changes }: { changes: Change[] }) {
+    const { t } = useI18n();
+
+    if (changes.length === 0) {
+        return null;
+    }
+
+    return (
+        <div className="space-y-2">
+            <h3 className="font-medium">{t('api.changes')}</h3>
+            <div className="overflow-x-auto rounded-lg border" tabIndex={0}>
+                <table className="w-full text-left text-sm">
+                    <thead className="text-muted-foreground">
+                        <tr className="border-b">
+                            <th className="px-3 py-2 font-normal">
+                                {t('api.field')}
+                            </th>
+                            <th className="px-3 py-2 font-normal">
+                                {t('api.current')}
+                            </th>
+                            <th className="px-3 py-2 font-normal">
+                                {t('api.requestedValue')}
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                        {changes.map((change) => {
+                            const changed = change.current !== change.requested;
+
+                            return (
+                                <tr key={change.field}>
+                                    <td className="px-3 py-2">
+                                        <code>{change.field}</code>
+                                    </td>
+                                    <td className="px-3 py-2 break-all">
+                                        {change.current ?? '—'}
+                                    </td>
+                                    <td
+                                        className={
+                                            'px-3 py-2 break-all' +
+                                            (changed ? ' font-semibold' : '')
+                                        }
+                                    >
+                                        {change.secret && change.requested
+                                            ? t('api.secretChanged')
+                                            : (change.requested ?? '—')}
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    );
+}
 
 function Subject({ item }: { item: RequestItem }) {
     const { t } = useI18n();
@@ -150,6 +214,7 @@ export default function Approvals({
                                     </dd>
                                 </div>
                             </dl>
+                            <Changes changes={item.changes} />
                             {!item.canDecide && <p>{t('api.denied')}</p>}
                             <div className="flex flex-wrap gap-2">
                                 <Button

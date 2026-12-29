@@ -98,10 +98,7 @@ class ApproveDevice implements ApprovableAction
 
     public function runApproved(ApiApprovalRequest $approval, User $requester): array
     {
-        $device = $approval->subject;
-        if (! $device instanceof Device) {
-            throw new ActionFailed(__('netkeep.api.not_found'), 404, 'not_found');
-        }
+        $device = DeviceApprovalSnapshot::device($approval);
         $approved = $this->handle($device, $requester);
 
         return ['approval_status' => $approved->approval_status->value, 'ssh_fingerprint' => $approved->ssh_host_key_fingerprint];

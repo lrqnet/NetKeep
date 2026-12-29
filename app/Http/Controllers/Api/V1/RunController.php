@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Devices\DeviceApprovalSnapshot;
 use App\Actions\Inventory\DownloadTrace;
 use App\Actions\Inventory\ReadRunEvents;
 use App\Enums\ApprovalAction;
@@ -34,7 +35,7 @@ class RunController extends Controller
 
     public function diagnostics(Request $request, Device $device): JsonResponse
     {
-        return $this->requestApproval($request, ApprovalAction::DeviceDiagnostics, $device);
+        return $this->requestApproval($request, ApprovalAction::DeviceDiagnostics, $device, DeviceApprovalSnapshot::capture($device));
     }
 
     public function export(Request $request, CollectionRun $run): JsonResponse

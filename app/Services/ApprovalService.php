@@ -7,6 +7,7 @@ use App\Enums\ApprovalStatus;
 use App\Exceptions\ActionFailed;
 use App\Models\ApiApprovalRequest;
 use App\Models\ApiToken;
+use App\Models\OAuthClient;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -94,7 +95,7 @@ class ApprovalService
             if (! $requester instanceof User || ! $requester->is_active || ! $requester->role->atLeast($claimed->action->requiredRole())) {
                 throw new ActionFailed(__('netkeep.approvals.requester_not_allowed'), 403, 'requester_not_allowed');
             }
-            if ($claimed->api_token_id !== null && ! ApiToken::query()->whereKey($claimed->api_token_id)->exists()) {
+            if (! $this->credentialStillValid($claimed)) {
                 throw new ActionFailed(__('netkeep.approvals.token_revoked'), 403, 'token_revoked');
             }
             $result = app($claimed->action->handler())->runApproved($claimed, $requester);
@@ -156,8 +157,49 @@ class ApprovalService
         if ($approval->effectiveStatus() !== ApprovalStatus::Pending) {
             throw new ActionFailed(__('netkeep.approvals.not_pending'), 409, 'approval_not_pending');
         }
-        if (! $approver->role->atLeast($approval->action->requiredRole())) {
+        if (! self::canDecide($approval, $approver)) {
             throw new ActionFailed(__('netkeep.api.insufficient_role'), 403, 'insufficient_role');
         }
+    }
+
+    /**
+     * The approver needs the action's role and at least the requester's role, because the action runs with the requester's power.
+     */
+    public static function canDecide(ApiApprovalRequest $approval, User $approver): bool
+    {
+        $requester = $approval->requester;
+
+        return $approver->role->atLeast($approval->action->requiredRole())
+            && (! $requester instanceof User || $approver->role->atLeast($requester->role));
+    }
+
+    /**
+     * The personal token or the OAuth session that created the request must still be usable when it runs.
+     */
+    private function credentialStillValid(ApiApprovalRequest $approval): bool
+    {
+        if ($approval->api_token_id !== null) {
+            return ApiToken::query()
+                ->whereKey($approval->api_token_id)
+                ->where('tokenable_id', $approval->requested_by_id)
+                ->where('expires_at', '>', now())
+                ->exists();
+        }
+        if ($approval->oauth_client_id === null) {
+            return false;
+        }
+        if (! OAuthClient::query()->whereKey($approval->oauth_client_id)->where('revoked', false)->exists()) {
+            return false;
+        }
+        $tokens = DB::table('oauth_access_tokens')
+            ->where('client_id', $approval->oauth_client_id)
+            ->where('user_id', $approval->requested_by_id);
+
+        return (clone $tokens)->where('revoked', false)->where('expires_at', '>', now())->exists()
+            || DB::table('oauth_refresh_tokens')
+                ->whereIn('access_token_id', $tokens->select('id'))
+                ->where('revoked', false)
+                ->where('expires_at', '>', now())
+                ->exists();
     }
 }

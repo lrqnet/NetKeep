@@ -3,6 +3,7 @@
 namespace App\Http\Resources\V1;
 
 use App\Models\ApiApprovalRequest;
+use App\Support\Api\ApprovalChanges;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -20,6 +21,7 @@ class ApprovalResource extends JsonResource
             'status' => $this->effectiveStatus()->value,
             'subject' => $this->subject_type !== null ? ['type' => $this->subject_type, 'id' => $this->subject_id] : null,
             'reason' => $this->reason,
+            'changes' => ApprovalChanges::for($this->resource),
             'origin' => $this->origin,
             'requested_by' => $this->requested_by_id,
             'decided_by' => $this->decided_by_id,

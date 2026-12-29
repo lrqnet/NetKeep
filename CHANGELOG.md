@@ -17,6 +17,7 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 
 ### Segurança
 
+- **Aprovações** mostra os valores atuais e os solicitados de cada pedido, com segredos apenas indicados como alterados. Pedidos de equipamento ficam presos ao endereço, à porta, ao transporte, às credenciais e ao modelo do momento do pedido. Só decide quem tem pelo menos a função de quem pediu, e a execução para se o token expirou ou se a sessão OAuth foi revogada.
 - Sistema permite cadastrar até oito IPs para acesso à API por HTTPS e baixar a raiz da CA interna. A exceção para API e MCP por HTTP exige redes de origem autorizadas e registra o uso em auditoria. OAuth exige HTTPS.
 
 ### Interface

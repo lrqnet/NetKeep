@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Devices\DeviceApprovalSnapshot;
 use App\Enums\ApprovalAction;
 use App\Http\Controllers\Api\V1\Concerns\RequestsApproval;
 use App\Http\Controllers\Controller;
@@ -15,11 +16,11 @@ class DeviceApprovalController extends Controller
 
     public function store(Request $request, Device $device): JsonResponse
     {
-        return $this->requestApproval($request, ApprovalAction::DeviceApprove, $device);
+        return $this->requestApproval($request, ApprovalAction::DeviceApprove, $device, DeviceApprovalSnapshot::capture($device));
     }
 
     public function destroy(Request $request, Device $device): JsonResponse
     {
-        return $this->requestApproval($request, ApprovalAction::DeviceRevokeApproval, $device);
+        return $this->requestApproval($request, ApprovalAction::DeviceRevokeApproval, $device, DeviceApprovalSnapshot::capture($device));
     }
 }

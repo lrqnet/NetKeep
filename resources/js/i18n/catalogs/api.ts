@@ -554,6 +554,36 @@ export const apiMessages = defineMessages({
         es: 'IP de origen',
         fr: 'IP source',
     },
+    'api.changes': {
+        en: 'Requested values',
+        pt_BR: 'Valores solicitados',
+        es: 'Valores solicitados',
+        fr: 'Valeurs demandées',
+    },
+    'api.field': {
+        en: 'Field',
+        pt_BR: 'Campo',
+        es: 'Campo',
+        fr: 'Champ',
+    },
+    'api.current': {
+        en: 'Current',
+        pt_BR: 'Atual',
+        es: 'Actual',
+        fr: 'Actuel',
+    },
+    'api.requestedValue': {
+        en: 'Requested',
+        pt_BR: 'Solicitado',
+        es: 'Solicitado',
+        fr: 'Demandé',
+    },
+    'api.secretChanged': {
+        en: 'A new secret value will be stored.',
+        pt_BR: 'Um novo valor secreto será gravado.',
+        es: 'Se guardará un nuevo valor secreto.',
+        fr: 'Une nouvelle valeur secrète sera enregistrée.',
+    },
     'api.reason': {
         en: 'Reason',
         pt_BR: 'Motivo',

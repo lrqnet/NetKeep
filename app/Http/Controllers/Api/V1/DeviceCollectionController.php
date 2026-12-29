@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Actions\Devices\DeviceApprovalSnapshot;
 use App\Actions\Devices\RequestCollection;
 use App\Enums\ApprovalAction;
 use App\Enums\CollectionRunStatus;
@@ -61,6 +62,6 @@ class DeviceCollectionController extends Controller
     {
         $request->validate(['risk_confirmation' => ['required', Rule::in(['FORCE'])]]);
 
-        return $this->requestApproval($request, ApprovalAction::DeviceForceCollect, $device);
+        return $this->requestApproval($request, ApprovalAction::DeviceForceCollect, $device, DeviceApprovalSnapshot::capture($device));
     }
 }

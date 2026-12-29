@@ -56,9 +56,15 @@ cookies de sessão e não responde a CORS.
 ## Aprovações e limites
 
 Operações sensíveis respondem 202 com uma solicitação de aprovação e o
-cabeçalho `Location`. Uma pessoa com a função exigida aprova ou recusa em
-**Aprovações**, com confirmação de senha. A solicitação expira em 60 minutos,
-executa uma única vez e revalida o estado, a função de quem pediu e o token.
+cabeçalho `Location`. Em **Aprovações**, o painel mostra os valores atuais e
+os solicitados, com segredos apenas indicados como alterados, e a resposta da
+API traz a mesma lista em `changes`. Aprova ou recusa, com confirmação de
+senha, quem tem a função exigida e pelo menos a função de quem pediu. A
+solicitação expira em 60 minutos e executa uma única vez. Na execução, o
+NetKeep confere de novo a função de quem pediu, o token ainda válido ou a
+sessão OAuth ainda ativa e o estado do objeto. Se um equipamento mudou de
+endereço, porta, transporte, credenciais ou modelo depois do pedido, a
+execução falha com `precondition_failed`.
 
 Transferência de propriedade, recursos perigosos, atualizações do NetKeep e
 restauração não existem na API nem no MCP.

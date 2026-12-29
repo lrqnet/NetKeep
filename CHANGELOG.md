@@ -7,8 +7,11 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 
 ### API
 
-- A API permite gerenciar sites, grupos, etiquetas, perfis de credenciais e modelos guiados, além de consultar coletas e eventos. Segredos dos perfis são somente de escrita.
-- Publicação e teste de modelos, diagnóstico e exportação de trace exigem aprovação no painel. A exportação gera um link de uso único válido por 15 minutos para o token solicitante.
+- Nova API REST em `/api/v1`, descrita em OpenAPI 3.1 (`docs/api/openapi.json`). Cada pessoa cria tokens pessoais com prefixo `nk_`, escopos limitados à própria função, validade obrigatória de até 365 dias e redes de origem opcionais. Os tokens são revogados quando a senha, a função ou o status da conta mudam.
+- Erros seguem o RFC 9457, listas usam paginação por cursor, criações aceitam `Idempotency-Key` e alterações aceitam `If-Match`. A API não usa cookies nem CORS, limita requisições por token e registra a origem `api` na auditoria.
+- A API cobre equipamentos, coletas, configurações e revisões de mudança, sites, grupos, etiquetas, perfis de credenciais, modelos guiados, inventários, notificações, proteção de dados, usuários, auditoria, sistema, atualizações e a saúde da coleta. Segredos são somente de escrita.
+- Ações sensíveis feitas pela API criam uma solicitação que expira em 60 minutos e só executa depois da aprovação no painel, com confirmação de senha: aprovação e revogação de equipamentos, coleta forçada, diagnóstico, exportação de trace, publicação e teste de modelos, destinos, backups e espelhamento da proteção de dados, usuários e convites e configurações do sistema. A exportação de trace gera um link de uso único, válido por 15 minutos para o token solicitante.
+- Transferência de propriedade, recursos perigosos, atualizações do NetKeep e restauração nunca são oferecidas pela API.
 
 ### Segurança
 

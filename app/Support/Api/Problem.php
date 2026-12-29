@@ -6,7 +6,7 @@ use Illuminate\Http\JsonResponse;
 
 final class Problem
 {
-    public const TYPE_BASE = 'https://netkeep.dev/docs/api/errors/#';
+    public const TYPE_BASE = 'https://netkeep.dev/docs/api-errors/#';
 
     /**
      * Builds an RFC 9457 problem details response.

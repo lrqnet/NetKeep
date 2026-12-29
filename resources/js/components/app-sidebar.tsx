@@ -138,7 +138,7 @@ export function AppSidebar() {
         },
         {
             title: t('nav.documentation'),
-            href: `${netkeep.source_version_url}/docs`,
+            href: netkeep.docs_url,
             icon: BookOpen,
         },
     ];

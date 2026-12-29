@@ -83,7 +83,7 @@ class GuidedModelPolicy
     private function assertConstant(string $value, string $field): void
     {
         if (
-            preg_match('/[\r\n;|&`]/', $value)
+            preg_match('/[\r\n;&`]/', $value)
             || str_contains($value, '$(')
             || preg_match('/\b(configure|reload|reboot|write|copy|delete|erase|commit|install|upgrade|request\s+system|shutdown|format)\b/i', $value)
         ) {

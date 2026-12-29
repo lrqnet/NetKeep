@@ -15,11 +15,13 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 - Preferências da conta e trace de diagnóstico usam o mesmo cabeçalho das demais páginas.
 - Os campos de arquivo mostram o botão e o nome do arquivo no idioma da interface.
 - Em telas menores, a lista de equipamentos tem um atalho para o formulário de novo equipamento.
+- O link **Documentação** do menu lateral abre a documentação em [netkeep.dev/docs](https://netkeep.dev/docs/), no idioma do usuário.
 
 ### Documentação
 
 - O README aponta para o site oficial [netkeep.dev](https://netkeep.dev) e para a demonstração [demo.netkeep.dev](https://demo.netkeep.dev).
 - Os contatos passam a ser `keep@netkeep.dev` e, para suporte comercial, `support@netkeep.dev`, também nos metadados dos pacotes e das imagens Docker, que ganham o rótulo `org.opencontainers.image.url`.
+- O guia de idiomas inclui o francês e seus cabeçalhos de CSV.
 
 ### Correções
 
@@ -31,6 +33,10 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 - Contagens usam singular e plural corretos nos quatro idiomas, e as telas dizem "equipamentos" em vez de "nós".
 - O código de dois fatores tem rótulo acessível, os blocos de código com rolagem recebem foco pelo teclado e os textos de alerta têm contraste suficiente.
 - O exemplo de domínio e o idioma padrão do convite seguem o idioma da interface.
+- O modelo guiado baseado em `junos` volta a ser salvo com o comando aprovado `show configuration | display set`. Outros comandos com `|` continuam recusados.
+- A dica da tela de cadastro usa `docker compose exec`, como o guia de instalação, para obter o token de instalação.
+- Depois da configuração inicial, as páginas abertas por IP carregam estilos e scripts do próprio endereço, em vez do domínio canônico bloqueado pela política de segurança.
+- A configuração inicial enviada por IP leva ao painel no endereço canônico, em vez de permanecer na tela de configuração.
 
 ## [1.2.0] - 2026-12-28
 

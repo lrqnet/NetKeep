@@ -12,6 +12,7 @@ return [
         'ips' => array_map('trim', explode(',', (string) env('NETKEEP_LAB_PANOS_API_IPS', ''))),
     ],
     'source_url' => env('NETKEEP_SOURCE_URL', 'https://github.com/lrqnet/NetKeep'),
+    'website_url' => 'https://netkeep.dev',
     'readme_preview' => [
         'password' => env('NETKEEP_README_DEMO_PASSWORD'),
     ],

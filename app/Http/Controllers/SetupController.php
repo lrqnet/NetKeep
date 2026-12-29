@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class SetupController extends Controller
 {
@@ -36,7 +37,7 @@ class SetupController extends Controller
         AuditLogger $audit,
         CanonicalUrlService $canonicalUrls,
         CaddyTlsConfigService $caddy,
-    ): RedirectResponse {
+    ): SymfonyResponse {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'locale' => ['required', Rule::in(SupportedLocale::values())],
@@ -89,6 +90,6 @@ class SetupController extends Controller
             return redirect()->route('tls.activation');
         }
 
-        return redirect()->away(rtrim($canonicalUrl, '/').'/dashboard');
+        return Inertia::location(rtrim($canonicalUrl, '/').'/dashboard');
     }
 }

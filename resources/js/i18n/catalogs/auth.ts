@@ -92,10 +92,10 @@ export const authMessages = defineMessages({
         fr: 'Collez le jeton affiché par Docker Compose',
     },
     'auth.installation_token_hint': {
-        en: 'On the server, run: docker compose run --rm app php artisan netkeep:installation-token',
-        pt_BR: 'No servidor, execute: docker compose run --rm app php artisan netkeep:installation-token',
-        es: 'En el servidor, ejecuta: docker compose run --rm app php artisan netkeep:installation-token',
-        fr: 'Sur le serveur, exécutez : docker compose run --rm app php artisan netkeep:installation-token',
+        en: 'On the server, run: docker compose exec app php artisan netkeep:installation-token',
+        pt_BR: 'No servidor, execute: docker compose exec app php artisan netkeep:installation-token',
+        es: 'En el servidor, ejecuta: docker compose exec app php artisan netkeep:installation-token',
+        fr: 'Sur le serveur, exécutez : docker compose exec app php artisan netkeep:installation-token',
     },
     'auth.sign_in': {
         en: 'Sign in',

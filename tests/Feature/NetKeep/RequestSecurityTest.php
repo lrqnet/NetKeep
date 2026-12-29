@@ -58,6 +58,40 @@ class RequestSecurityTest extends TestCase
         $this->assertSame('https://[2001:db8::10]', $organization->refresh()->canonical_url);
     }
 
+    public function test_setup_submitted_by_ip_leaves_for_the_canonical_origin_with_a_full_visit(): void
+    {
+        $organization = Organization::query()->firstOrFail();
+        $organization->update(['setup_completed_at' => null]);
+        $owner = User::factory()->create(['role' => UserRole::Owner]);
+
+        $this->actingAs($owner)
+            ->withHeaders(['X-Inertia' => 'true'])
+            ->post('http://192.0.2.10/setup', [
+                'name' => 'Test Network',
+                'locale' => 'en',
+                'timezone' => 'UTC',
+                'canonical_url' => 'https://netkeep.example',
+                'default_backup_interval' => 3600,
+                'default_timeout' => 20,
+                'full_backup_retention_days' => 0,
+            ])
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', 'https://netkeep.example/dashboard');
+    }
+
+    #[DataProvider('ipHosts')]
+    public function test_recovery_page_opened_by_ip_loads_assets_from_the_same_origin(string $host): void
+    {
+        Organization::query()->firstOrFail()->update([
+            'canonical_url' => 'https://netkeep.example',
+        ]);
+
+        $this->get("http://{$host}/")
+            ->assertOk()
+            ->assertSee('href="/build/assets/', false)
+            ->assertDontSee('https://netkeep.example/build/', false);
+    }
+
     #[DataProvider('ipHosts')]
     public function test_http_ip_login_is_blocked_after_canonical_setup(string $host): void
     {

@@ -66,6 +66,7 @@ class HandleInertiaRequests extends Middleware
                 'version' => $version,
                 'source_url' => $sourceUrl,
                 'source_version_url' => "{$sourceUrl}/tree/{$sourceRef}",
+                'docs_url' => $this->docsUrl(),
                 // Resolved only when the response includes it, not for partial reloads that omit it.
                 'update' => fn (): ?array => $request->user()?->role === UserRole::Owner
                     ? $this->updateSummary()
@@ -74,6 +75,13 @@ class HandleInertiaRequests extends Middleware
             'unsafeHttpIpLogin' => (bool) $request->attributes->get('netkeep_unsafe_http_ip', false),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
+    }
+
+    private function docsUrl(): string
+    {
+        $locale = SupportedLocale::tryFrom(app()->getLocale()) ?? SupportedLocale::English;
+
+        return rtrim((string) config('netkeep.website_url'), '/').$locale->websitePath().'/docs/';
     }
 
     /** @return array{available:bool,version:?string,operation:?array<string,mixed>} */

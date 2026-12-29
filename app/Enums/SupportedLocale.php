@@ -62,4 +62,14 @@ enum SupportedLocale: string
             self::French => 'fr-FR',
         };
     }
+
+    public function websitePath(): string
+    {
+        return match ($this) {
+            self::English => '',
+            self::PortugueseBrazil => '/pt-br',
+            self::Spanish => '/es',
+            self::French => '/fr',
+        };
+    }
 }

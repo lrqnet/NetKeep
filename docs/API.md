@@ -33,12 +33,12 @@ Em **Preferências → Tokens de API**, cada pessoa cria tokens com prefixo
 Envie o token no cabeçalho `Authorization: Bearer <token>`. A API não aceita
 cookies de sessão e não responde a CORS.
 
-| Escopo | Função mínima |
-| --- | --- |
-| `status:read`, `devices:read`, `configurations:read`, `approvals:read` | Leitor |
-| `devices:write`, `collections:run` | Operador |
-| Demais escopos | Administrador |
-| `updates:read` | Proprietário |
+| Escopo                                                                 | Função mínima |
+| ---------------------------------------------------------------------- | ------------- |
+| `status:read`, `devices:read`, `configurations:read`, `approvals:read` | Leitor        |
+| `devices:write`, `collections:run`                                     | Operador      |
+| Demais escopos                                                         | Administrador |
+| `updates:read`                                                         | Proprietário  |
 
 ## Convenções
 

@@ -70,7 +70,7 @@ sh scripts/test-release-preflight.sh
 bash scripts/test-release-manifest.sh --cosign
 bash scripts/test-prepared-release.sh
 bash scripts/test-prepare-panel-update.sh
-sh scripts/release-policy.sh 1.2.0
+sh scripts/release-policy.sh 1.3.0
 ```
 
 ## Preparação assistida da v1.0.13
@@ -182,13 +182,13 @@ do PostgreSQL da nova versão disponível pelo digest indicado no Compose.
 
 ```bash
 ids="$(mktemp -d)"
-docker build --target production --build-arg NETKEEP_VERSION=v1.2.0 \
+docker build --target production --build-arg NETKEEP_VERSION=v1.3.0 \
   --iidfile "$ids/app" -t netkeep-rehearsal-app:local .
 docker build -f Dockerfile.oxidized --iidfile "$ids/oxidized" \
   -t netkeep-rehearsal-oxidized:local .
 NETKEEP_REHEARSAL_APP_ID="$(cat "$ids/app")" \
 NETKEEP_REHEARSAL_OXIDIZED_ID="$(cat "$ids/oxidized")" \
-NETKEEP_DISPOSABLE_REHEARSAL=yes bash scripts/rehearse-update.sh ./artifacts/v1.1.0 --local
+NETKEEP_DISPOSABLE_REHEARSAL=yes bash scripts/rehearse-update.sh ./artifacts/v1.2.0 --local
 ```
 
 Para verificar duas versões assinadas, passe os dois diretórios de artefatos.
@@ -196,7 +196,7 @@ Para verificar duas versões assinadas, passe os dois diretórios de artefatos.
 ```bash
 bash scripts/rehearse-update.sh --check
 NETKEEP_DISPOSABLE_REHEARSAL=yes bash scripts/rehearse-update.sh \
-  ./artifacts/v1.1.0 ./artifacts/v1.2.0
+  ./artifacts/v1.2.0 ./artifacts/v1.3.0
 ```
 
 `--check` valida somente o Compose de teste, sem criar contêineres. O ensaio
@@ -229,8 +229,8 @@ confere a emissão local dos certificados e a assinatura offline em cada
 arquitetura. Os artefatos do Trivy incluem o runner no nome.
 
 ```bash
-git tag -a v1.2.0 -m "NetKeep v1.2.0"
-git push origin refs/tags/v1.2.0
+git tag -a v1.3.0 -m "NetKeep v1.3.0"
+git push origin refs/tags/v1.3.0
 ```
 
 1. Os [workflows reutilizáveis](https://docs.github.com/en/actions/how-tos/reuse-automations/reuse-workflows)
@@ -260,9 +260,9 @@ No checkout da tag, verifique a identidade das três imagens do projeto.
 ```bash
 set -eu
 OXIDIZED_VERSION="$(cat docker/oxidized/version.txt)"
-for image in netkeep:1.2.0 netkeep-updater:1.2.0 "netkeep-oxidized:${OXIDIZED_VERSION}"; do
+for image in netkeep:1.3.0 netkeep-updater:1.3.0 "netkeep-oxidized:${OXIDIZED_VERSION}"; do
   cosign verify \
-    --certificate-identity='https://github.com/lrqnet/NetKeep/.github/workflows/release.yml@refs/tags/v1.2.0' \
+    --certificate-identity='https://github.com/lrqnet/NetKeep/.github/workflows/release.yml@refs/tags/v1.3.0' \
     --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
     "docker.io/lrqnet/${image}"
 done
@@ -275,7 +275,7 @@ a correção na próxima versão patch com uma nova revisão do motor.
 ## Instalação e atualização
 
 O arquivo da instalação é
-[compose.yaml da v1.2.0](https://github.com/lrqnet/NetKeep/releases/download/v1.2.0/compose.yaml).
+[compose.yaml da v1.3.0](https://github.com/lrqnet/NetKeep/releases/download/v1.3.0/compose.yaml).
 Siga o [guia de instalação](INSTALL.md) em um servidor novo e o
 [guia de atualização](UPGRADE.md) em instalações existentes. Nesse último
 caso, valide o backup e a assinatura do manifesto antes de substituir o Compose.

@@ -4,6 +4,65 @@ O NetKeep segue SemVer, detecta releases estáveis oficiais no máximo uma vez
 por hora e separa a consulta de versões da instalação. A detecção funciona sem
 socket Docker e sem depender do agente de atualização.
 
+## Atualização da v1.2.0 para a v1.3.0
+
+A v1.3.0 é instalada pelo painel a partir da v1.2.0, sem etapa no host. O
+manifesto assinado exige a v1.2.0 como origem mínima e mantém desativados a
+atualização automática e o rollback. Instalações na v1.1.0 precisam antes
+[atualizar para a v1.2.0](#atualização-da-v110-para-a-v120).
+
+Antes de começar, faça e valide um backup externo criptografado. A versão
+adiciona a [API REST](API.md), o [servidor MCP](MCP.md) e o OAuth para
+clientes MCP. Os três ficam sem acesso até que alguém crie um token ou aprove
+um cliente. Na primeira inicialização, o serviço `init` gera o par de chaves
+RSA do OAuth no volume de segredos. Inclua esse volume no backup do host: sem
+ele, uma restauração em outra máquina gera chaves novas e os clientes MCP
+precisam autorizar o acesso de novo.
+
+No painel, abra **Atualizações** como proprietário, clique em **Verificar
+agora** e confira a origem v1.2.0 e o destino v1.3.0. Clique em **Atualizar
+agora**, confirme a senha e acompanhe o snapshot, a validação, o download, a
+aplicação e o reinício. Ao final, a página mostra a v1.3.0 e deixa de oferecer
+a atualização.
+
+Para atualizar pelo terminal, verifique a assinatura antes de trocar o Compose.
+
+```bash
+(
+  set -euo pipefail
+  cd /opt/netkeep
+  base='https://github.com/lrqnet/NetKeep/releases/download/v1.3.0'
+  stage="$(mktemp -d ./.upgrade-XXXXXXXX)"
+  curl -fsSLo "$stage/compose.yaml" https://github.com/lrqnet/NetKeep/releases/download/v1.3.0/compose.yaml
+  curl -fsSLo "$stage/manifest.json" "$base/update-manifest.json"
+  curl -fsSLo "$stage/bundle.json" "$base/update-manifest.sigstore.json"
+  cosign verify-blob \
+    --certificate-identity='https://github.com/lrqnet/NetKeep/.github/workflows/release.yml@refs/tags/v1.3.0' \
+    --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
+    --bundle "$stage/bundle.json" "$stage/manifest.json"
+  digest="sha256:$(sha256sum "$stage/compose.yaml" | cut -d' ' -f1)"
+  jq -es --arg digest "$digest" 'length == 1 and (.[0] | .schema == 1 and .version == "1.3.0" and
+    .requires_host_steps == false and .compose_sha256 == $digest)' "$stage/manifest.json"
+  unset COMPOSE_FILE COMPOSE_PROFILES
+  export NETKEEP_IMAGE='' NETKEEP_OXIDIZED_IMAGE='' NETKEEP_UPDATER_IMAGE=''
+  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" config --quiet
+  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" --profile '*' config --images | sort -u > "$stage/images"
+  jq -r '.images[]' "$stage/manifest.json" | sort -u > "$stage/signed-images"
+  diff -u "$stage/signed-images" "$stage/images"
+  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" pull
+  cp -p compose.yaml "$stage/compose.previous.yaml"
+  docker compose --project-directory "$PWD" -f compose.yaml stop scheduler worker backup-worker notification-worker oxidized sandbox app
+  mv "$stage/compose.yaml" compose.yaml
+  docker compose --project-directory "$PWD" -f compose.yaml up -d --wait
+  docker compose --project-directory "$PWD" -f compose.yaml ps --all
+)
+```
+
+Um retorno manual à v1.2.0 depois das migrações mantém as tabelas novas sem
+uso, mas tokens, aprovações pendentes e clientes MCP deixam de funcionar.
+Prefira o [guia de restauração](RESTORE.md) com o backup feito antes da
+atualização.
+
 ## Atualização da v1.1.0 para a v1.2.0
 
 A v1.2.0 é instalada pelo painel a partir da v1.1.0, sem etapa no host. O
@@ -21,44 +80,9 @@ Antes de começar:
 - Quem usava "Lembrar de mim" precisará entrar novamente uma vez, porque a
   duração passa para 30 dias.
 
-No painel, abra **Atualizações** como proprietário, clique em **Verificar
-agora** e confira a origem v1.1.0 e o destino v1.2.0. Clique em **Atualizar
-agora**, confirme a senha e acompanhe o snapshot, a validação, o download, a
-aplicação e o reinício. Ao final, a página mostra a v1.2.0 e deixa de oferecer
-a atualização.
-
-Para atualizar pelo terminal, verifique a assinatura antes de trocar o Compose.
-
-```bash
-(
-  set -euo pipefail
-  cd /opt/netkeep
-  base='https://github.com/lrqnet/NetKeep/releases/download/v1.2.0'
-  stage="$(mktemp -d ./.upgrade-XXXXXXXX)"
-  curl -fsSLo "$stage/compose.yaml" https://github.com/lrqnet/NetKeep/releases/download/v1.2.0/compose.yaml
-  curl -fsSLo "$stage/manifest.json" "$base/update-manifest.json"
-  curl -fsSLo "$stage/bundle.json" "$base/update-manifest.sigstore.json"
-  cosign verify-blob \
-    --certificate-identity='https://github.com/lrqnet/NetKeep/.github/workflows/release.yml@refs/tags/v1.2.0' \
-    --certificate-oidc-issuer='https://token.actions.githubusercontent.com' \
-    --bundle "$stage/bundle.json" "$stage/manifest.json"
-  digest="sha256:$(sha256sum "$stage/compose.yaml" | cut -d' ' -f1)"
-  jq -es --arg digest "$digest" 'length == 1 and (.[0] | .schema == 1 and .version == "1.2.0" and
-    .requires_host_steps == false and .compose_sha256 == $digest)' "$stage/manifest.json"
-  unset COMPOSE_FILE COMPOSE_PROFILES
-  export NETKEEP_IMAGE='' NETKEEP_OXIDIZED_IMAGE='' NETKEEP_UPDATER_IMAGE=''
-  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" config --quiet
-  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" --profile '*' config --images | sort -u > "$stage/images"
-  jq -r '.images[]' "$stage/manifest.json" | sort -u > "$stage/signed-images"
-  diff -u "$stage/signed-images" "$stage/images"
-  docker compose --project-directory "$PWD" -f "$stage/compose.yaml" pull
-  cp -p compose.yaml "$stage/compose.previous.yaml"
-  docker compose --project-directory "$PWD" -f compose.yaml stop scheduler worker backup-worker notification-worker oxidized sandbox app
-  mv "$stage/compose.yaml" compose.yaml
-  docker compose --project-directory "$PWD" -f compose.yaml up -d --wait
-  docker compose --project-directory "$PWD" -f compose.yaml ps --all
-)
-```
+Pelo painel, siga o procedimento da v1.3.0 com a origem v1.1.0 e o destino
+v1.2.0. Pelo terminal, use o mesmo script trocando `v1.3.0` e `1.3.0` por
+`v1.2.0` e `1.2.0`.
 
 Um retorno manual à v1.1.0 depois das migrações tem limitações. Usuários e
 organização em francês veem a interface em inglês, e os modelos guiados com

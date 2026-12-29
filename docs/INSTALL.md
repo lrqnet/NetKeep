@@ -14,7 +14,7 @@ painel somente das redes administrativas e uma rotina externa de backup.
 
 ## Instalar uma versão
 
-Este guia acompanha a v1.2.0. Consulte as
+Este guia acompanha a v1.3.0. Consulte as
 [versões publicadas](https://github.com/lrqnet/NetKeep/releases/latest) e
 escolha uma tag estável com as correções necessárias. Para uma instalação
 existente, siga o [guia de atualização](UPGRADE.md).

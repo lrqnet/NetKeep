@@ -13,6 +13,7 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 - A API cobre equipamentos, coletas, configurações e revisões de mudança, sites, grupos, etiquetas, perfis de credenciais, modelos guiados, inventários, notificações, proteção de dados, usuários, auditoria, sistema, atualizações e a saúde da coleta. Segredos são somente de escrita.
 - Ações sensíveis feitas pela API criam uma solicitação que expira em 60 minutos e só executa depois da aprovação no painel, com confirmação de senha: aprovação e revogação de equipamentos, coleta forçada, diagnóstico, exportação de trace, publicação e teste de modelos, destinos, backups e espelhamento da proteção de dados, usuários e convites e configurações do sistema. A exportação de trace gera um link de uso único, válido por 15 minutos para o token solicitante.
 - Transferência de propriedade, recursos perigosos, atualizações do NetKeep e restauração nunca são oferecidas pela API.
+- Clientes MCP remotos se conectam por OAuth 2.1 com código de autorização e PKCE S256. Os tokens de acesso valem uma hora, o refresh token é trocado a cada uso e os escopos ficam limitados à função de quem autorizou. O servidor publica os metadados RFC 8414 e RFC 9728 e confere o recurso (RFC 8707). O registro dinâmico de clientes fica desligado por padrão, e clientes registrados ficam bloqueados até a aprovação de um administrador. O serviço `init` gera as chaves RSA do OAuth uma única vez.
 
 ### Segurança
 
@@ -23,7 +24,6 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 - Em **Clientes MCP**, o proprietário e os administradores gerenciam cadastros e revogam sessões. Na autorização OAuth, cada pessoa confere o aplicativo, o destino e as permissões solicitadas.
 - Em **Preferências**, cada usuário pode criar e revogar tokens de API com escopos, validade e redes de origem. O proprietário também pode revogar tokens de outros usuários.
 - **Aprovações** mostra aos administradores e ao proprietário as solicitações da API e do MCP, o total pendente no menu lateral e as decisões recentes.
-
 - O menu lateral passa a ter os grupos Operação, Inventário, Administração e Conta.
 - O tema escuro usa o mesmo azul-marinho da barra lateral em todas as telas, incluindo os blocos de código.
 - Login, configuração inicial, ativação do TLS e restauração mostram o logotipo verde do NetKeep. No celular, a barra superior também mostra a marca.

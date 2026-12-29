@@ -20,11 +20,11 @@
   <a href="https://github.com/lrqnet/NetKeep/releases">Releases</a>
 </p>
 
-This branch targets **v1.2.0**. Check the [published releases](https://github.com/lrqnet/NetKeep/releases)
+This branch targets **v1.3.0**. Check the [published releases](https://github.com/lrqnet/NetKeep/releases)
 for the version and security fixes available to install. The [changelog](CHANGELOG.md)
-lists changes by version. From **v1.1.0**, the owner can update to v1.2.0 in the panel.
-Upgrading from **v1.0.13** first requires the one-time [host preparation](docs/UPGRADE.md)
-and the update to v1.1.0.
+lists changes by version. From **v1.2.0**, the owner can update to v1.3.0 in the panel.
+Older installations update one version at a time, as described in the [upgrade guide](docs/UPGRADE.md).
+Upgrading from **v1.0.13** first requires the one-time host preparation.
 Keep a verified, encrypted backup outside the installation.
 
 NetKeep is designed for Internet service providers and infrastructure teams

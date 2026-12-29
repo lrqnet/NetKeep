@@ -189,8 +189,8 @@ class ContainerRuntimeTest extends TestCase
         $this->assertIsString($compose);
         $this->assertIsString($preflight);
         $this->assertIsString($workflow);
-        $this->assertStringContainsString('docker.io/lrqnet/netkeep:1.2.0', $compose);
-        $this->assertStringContainsString('docker.io/lrqnet/netkeep-updater:1.2.0', $compose);
+        $this->assertStringContainsString('docker.io/lrqnet/netkeep:1.3.0', $compose);
+        $this->assertStringContainsString('docker.io/lrqnet/netkeep-updater:1.3.0', $compose);
         $revision = trim((string) file_get_contents($root.'/docker/oxidized/version.txt'));
         $manifest = json_decode((string) file_get_contents($root.'/docker/oxidized/upstream.json'), true, flags: JSON_THROW_ON_ERROR);
         $this->assertMatchesRegularExpression('/^'.preg_quote($manifest['base'], '/').'-r[1-9][0-9]*$/', $revision);

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ApprovalRequestController;
 use App\Http\Controllers\AuditController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CollectionRunController;
@@ -80,6 +81,16 @@ Route::middleware('auth')->group(function (): void {
 
     Route::middleware('setup.complete')->group(function (): void {
         Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+        Route::middleware('role:owner,administrator')->group(function (): void {
+            Route::get('/approvals', [ApprovalRequestController::class, 'index'])->name('approvals.index');
+            Route::post('/approvals/{approval}/approve', [ApprovalRequestController::class, 'approve'])
+                ->middleware(['password.confirm', 'throttle:30,1'])
+                ->name('approvals.approve');
+            Route::post('/approvals/{approval}/reject', [ApprovalRequestController::class, 'reject'])
+                ->middleware('throttle:30,1')
+                ->name('approvals.reject');
+        });
 
         Route::get('/devices/export', [DeviceController::class, 'export'])->name('devices.export');
         Route::post('/devices/import', [DeviceController::class, 'import'])

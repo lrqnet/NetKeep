@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Models\ApiToken;
+use App\Models\User;
 use App\Services\AccountMailTransport;
 use App\Services\AuditLogger;
 use App\Services\CanonicalUrlService;
@@ -24,6 +26,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Laravel\Sanctum\Sanctum;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -51,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
             ));
         }
         $this->configureDefaults();
+        $this->configureApiTokens();
         $this->configureRateLimiting();
     }
 
@@ -112,8 +116,31 @@ class AppServiceProvider extends ServiceProvider
         });
     }
 
+    private function configureApiTokens(): void
+    {
+        Sanctum::usePersonalAccessTokenModel(ApiToken::class);
+        Sanctum::authenticateAccessTokensUsing(static function (ApiToken $token, bool $isValid): bool {
+            $user = $token->tokenable;
+            $ip = request()->ip();
+            if (! $isValid || ! $user instanceof User || ! $user->is_active || ! $token->allowsIp($ip)) {
+                return false;
+            }
+            if ($token->last_used_ip !== $ip) {
+                $token->forceFill(['last_used_ip' => $ip])->save();
+            }
+
+            return true;
+        });
+    }
+
     private function configureRateLimiting(): void
     {
+        RateLimiter::for('api', function (Request $request): Limit {
+            return Limit::perMinute(120)->by('api|'.$this->apiRateKey($request));
+        });
+        RateLimiter::for('api-write', function (Request $request): Limit {
+            return Limit::perMinute(30)->by('api-write|'.$this->apiRateKey($request));
+        });
         RateLimiter::for('device-diagnostics', function (Request $request): Limit {
             $identifier = (string) $request->user()?->getAuthIdentifier();
 
@@ -134,5 +161,12 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(120)->by(hash('sha256', 'update-operation-status|'.$identifier));
         });
+    }
+
+    private function apiRateKey(Request $request): string
+    {
+        $token = $request->user()?->currentAccessToken();
+
+        return hash('sha256', $token instanceof ApiToken ? 'token|'.$token->getKey() : 'ip|'.$request->ip());
     }
 }

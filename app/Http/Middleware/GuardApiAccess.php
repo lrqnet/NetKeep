@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Services\AuditLogger;
 use App\Services\CanonicalUrlService;
+use App\Support\Api\Problem;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -64,6 +65,8 @@ class GuardApiAccess
 
     private function problem(int $status): Response
     {
-        return response()->json(['title' => Response::$statusTexts[$status], 'status' => $status], $status, ['Content-Type' => 'application/problem+json']);
+        return $status === 404
+            ? Problem::response(404, 'not_found', __('netkeep.api.not_found'))
+            : Problem::response($status, 'api_access_denied', __('netkeep.api.access_denied'));
     }
 }

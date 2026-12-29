@@ -23,4 +23,19 @@ enum UserRole: string
     {
         return $this === self::Owner;
     }
+
+    public function rank(): int
+    {
+        return match ($this) {
+            self::Viewer => 0,
+            self::Operator => 1,
+            self::Administrator => 2,
+            self::Owner => 3,
+        };
+    }
+
+    public function atLeast(self $role): bool
+    {
+        return $this->rank() >= $role->rank();
+    }
 }

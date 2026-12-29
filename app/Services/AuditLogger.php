@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\ApiToken;
 use App\Models\AuditEvent;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -15,8 +16,13 @@ class AuditLogger
     {
         $request ??= request();
 
+        $token = $request->user()?->currentAccessToken();
+
         return AuditEvent::query()->create([
             'user_id' => $request->user()?->getAuthIdentifier(),
+            'origin' => (string) $request->attributes->get('netkeep.origin', 'web'),
+            'api_token_id' => $token instanceof ApiToken ? $token->getKey() : null,
+            'oauth_client_id' => $request->attributes->get('netkeep.oauth_client_id'),
             'action' => $action,
             'subject_type' => $subject?->getMorphClass(),
             'subject_id' => $subject?->getKey(),

@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
 use Laravel\Fortify\Contracts\PasskeyUser;
 use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
+use Laravel\Sanctum\HasApiTokens;
 
 /**
  * @property int $id
@@ -38,7 +39,7 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
 class User extends Authenticatable implements HasLocalePreference, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+    use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
     public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
     {
@@ -51,6 +52,11 @@ class User extends Authenticatable implements HasLocalePreference, PasskeyUser
     {
         static::saving(function (User $user): void {
             $user->email = mb_strtolower(trim($user->email));
+        });
+        static::updated(function (User $user): void {
+            if ($user->wasChanged(['password', 'role']) || ($user->wasChanged('is_active') && ! $user->is_active)) {
+                $user->tokens()->delete();
+            }
         });
     }
 

@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Middleware\Api\EnsureApiScope;
+use App\Http\Middleware\Api\IdempotentRequest;
+use App\Http\Middleware\Api\PrepareApiRequest;
 use App\Http\Middleware\ConfigureRequestSecurity;
 use App\Http\Middleware\ConfigureSessionSecurity;
 use App\Http\Middleware\EnsureActiveUser;
@@ -15,6 +18,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
+use App\Support\Api\ProblemRenderer;
 use App\Support\RuntimeEnvironment;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -27,6 +31,8 @@ RuntimeEnvironment::load('/run/netkeep-secrets/app.env');
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        apiPrefix: 'api/v1',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -52,6 +58,9 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $middleware->alias([
+            'api.idempotent' => IdempotentRequest::class,
+            'api.prepare' => PrepareApiRequest::class,
+            'api.scope' => EnsureApiScope::class,
             'internal.token' => EnsureInternalToken::class,
             'internal.oxidized.reporter' => EnsureOxidizedReporter::class,
             'password.recent' => EnsureRecentPassword::class,
@@ -61,6 +70,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['config', 'replacement', 'api_key', 'bot_token', 'private_key', 'passphrase', 'secret']);
+        $exceptions->render(fn (Throwable $exception, Request $request) => ProblemRenderer::render($exception, $request));
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

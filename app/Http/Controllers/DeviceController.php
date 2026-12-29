@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
-use App\Enums\CollectionTrigger;
+use App\Actions\Devices\ApproveDevice;
+use App\Actions\Devices\DeviceRules;
+use App\Actions\Devices\RequestCollection;
+use App\Actions\Devices\RevokeDeviceApproval;
+use App\Actions\Devices\SaveDevice;
 use App\Enums\DangerousFeature;
 use App\Enums\DeviceApprovalStatus;
 use App\Enums\DeviceStatus;
 use App\Enums\SupportedLocale;
-use App\Jobs\DispatchCollections;
+use App\Exceptions\ActionFailed;
 use App\Models\CredentialProfile;
 use App\Models\CustomModel;
 use App\Models\Device;
@@ -19,17 +23,10 @@ use App\Models\Site;
 use App\Models\Tag;
 use App\Services\AuditLogger;
 use App\Services\CollectionCoverage;
-use App\Services\CollectionRequestService;
 use App\Services\DangerousFeatureService;
-use App\Services\DeviceApprovalService;
 use App\Services\DeviceSafetyPolicy;
-use App\Services\KnownHostsWriter;
-use App\Services\NetworkTargetGuard;
-use App\Services\OxidizedClient;
 use App\Services\PanosLabProbe;
-use App\Services\SshHostKeyScanner;
 use App\Support\RecentPassword;
-use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -132,211 +129,62 @@ class DeviceController extends Controller
         ]);
     }
 
-    public function store(Request $request, AuditLogger $audit): RedirectResponse
+    public function store(Request $request, SaveDevice $devices): RedirectResponse
     {
-        $device = DB::transaction(function () use ($request): Device {
-            $data = $this->validated($request);
-            $tags = $data['tags'] ?? [];
-            unset($data['tags']);
-
-            $device = Device::query()->create($data + [
-                'status' => DeviceStatus::Pending,
-                'approval_status' => DeviceApprovalStatus::Pending,
-                'enabled' => false,
-            ]);
-            $device->tags()->sync($this->tagIds($tags));
-
-            return $device;
-        });
-
-        $audit->record('device.created', $device, ['name' => $device->name, 'ip_address' => $device->ip_address]);
+        $devices->create($this->validated($request));
 
         return back()->with('success', __('netkeep.devices.created'));
     }
 
-    public function update(
-        Request $request,
-        Device $device,
-        AuditLogger $audit,
-        DeviceApprovalService $approval,
-        OxidizedClient $oxidized,
-    ): RedirectResponse {
-        $invalidated = false;
-        DB::transaction(function () use ($request, $device, $approval, &$invalidated): void {
-            $data = $this->validated($request, $device);
-            $tags = $data['tags'] ?? [];
-            unset($data['tags']);
-
-            foreach (['password_override', 'enable_secret_override'] as $secret) {
-                if (($data[$secret] ?? '') === '') {
-                    unset($data[$secret]);
-                }
-            }
-
-            $invalidated = $approval->hasSensitiveChanges($device, $data);
-            unset($data['enabled']);
-            $device->update($data);
-            $device->tags()->sync($this->tagIds($tags));
-            if ($invalidated) {
-                $approval->invalidate($device);
-            }
-        });
-
-        $audit->record('device.updated', $device, ['fields' => array_keys($request->except(['password_override', 'enable_secret_override']))]);
-        if ($invalidated) {
-            $audit->record('device.approval_invalidated', $device, ['reason' => 'sensitive_fields_changed']);
-            $oxidized->reload();
-        }
+    public function update(Request $request, Device $device, SaveDevice $devices): RedirectResponse
+    {
+        $devices->update(
+            $device,
+            $this->validated($request, $device),
+            array_keys($request->except(['password_override', 'enable_secret_override'])),
+        );
 
         return back()->with('success', __('netkeep.devices.updated'));
     }
 
-    public function destroy(Device $device, AuditLogger $audit, OxidizedClient $oxidized): RedirectResponse
+    public function destroy(Device $device, SaveDevice $devices): RedirectResponse
     {
-        $device->update(['enabled' => false, 'status' => DeviceStatus::Disabled]);
-        $device->delete();
-        $audit->record('device.deleted', $device, ['history_preserved' => true]);
-        $oxidized->reload();
+        $devices->delete($device);
 
         return back()->with('success', __('netkeep.devices.deleted'));
     }
 
-    public function collect(
-        Request $request,
-        Device $device,
-        CollectionRequestService $collections,
-        AuditLogger $audit,
-    ): RedirectResponse {
+    public function collect(Request $request, Device $device, RequestCollection $collection): RedirectResponse
+    {
         // Forced collections go through forceCollect(), which enforces the stricter checks.
-        $run = $collections->request($device, CollectionTrigger::Manual, $request->user());
-        $audit->record('device.collection_requested', $device, [
-            'collection_run_uuid' => $run->uuid,
-            'force' => false,
-        ]);
-        DispatchCollections::dispatch();
+        $collection->handle($device, $request->user());
 
         return back()->with('success', __('netkeep.devices.collection_queued'));
     }
 
-    public function forceCollect(
-        Request $request,
-        Device $device,
-        CollectionRequestService $collections,
-        AuditLogger $audit,
-    ): RedirectResponse {
+    public function forceCollect(Request $request, Device $device, RequestCollection $collection): RedirectResponse
+    {
         RecentPassword::require($request);
         $request->validate(['risk_confirmation' => ['required', Rule::in(['FORCE'])]]);
-        $run = $collections->request(
-            $device,
-            CollectionTrigger::Manual,
-            $request->user(),
-            true,
-        );
-        $audit->record('device.collection_requested', $device, [
-            'collection_run_uuid' => $run->uuid,
-            'force' => true,
-        ]);
-        DispatchCollections::dispatch();
+        $collection->handle($device, $request->user(), true);
 
         return back()->with('warning', __('netkeep.devices.collection_force_queued'));
     }
 
-    public function approve(
-        Device $device,
-        Request $request,
-        NetworkTargetGuard $targets,
-        SshHostKeyScanner $scanner,
-        DeviceApprovalService $approval,
-        KnownHostsWriter $knownHosts,
-        OxidizedClient $oxidized,
-        AuditLogger $audit,
-        DangerousFeatureService $dangerous,
-    ): RedirectResponse {
-        abort_if(
-            ! in_array($device->transport, ['ssh', 'telnet'], true) || DeviceSafetyPolicy::blockedApiModel($device->oxidized_model),
-            422,
-            __('netkeep.devices.api_model_blocked'),
-        );
-        if ($device->transport === 'telnet' && ! $dangerous->enabled(DangerousFeature::Telnet)) {
-            abort(422, __('netkeep.security.telnet_disabled'));
+    public function approve(Device $device, Request $request, ApproveDevice $approval): RedirectResponse
+    {
+        try {
+            $approval->handle($device, $request->user());
+        } catch (ActionFailed $failure) {
+            return $this->refuse($failure);
         }
-        $customModel = CustomModel::query()->where('slug', $device->oxidized_model)->first();
-        if ($customModel) {
-            abort_unless($customModel->status === 'published', 422, __('netkeep.models.publish_before_assignment'));
-        }
-        if ($customModel?->source === 'raw') {
-            abort_unless($request->user()->role->canManageOwnership(), 403);
-            abort_unless($dangerous->enabled(DangerousFeature::RawRuby), 422, __('netkeep.models.raw_disabled'));
-        }
-        if (
-            ! $customModel
-            && ! in_array($device->oxidized_model, config('oxidized-security.reviewed_drivers', []), true)
-        ) {
-            abort_unless($request->user()->role->canManageOwnership(), 403);
-            abort_unless(
-                $dangerous->enabled(DangerousFeature::UnreviewedDrivers),
-                422,
-                __('netkeep.models.driver_not_reviewed'),
-            );
-        }
-        $device->forceFill(['custom_model_id' => $customModel?->id])->save();
-
-        $target = $device->hostname ?: $device->ip_address;
-        $addresses = $targets->resolve($target);
-        $hostKey = null;
-        $fingerprint = null;
-        if ($device->transport === 'ssh') {
-            try {
-                $scan = $scanner->scan($target, $device->port);
-            } catch (\RuntimeException) {
-                $audit->record('device.approval_failed', $device, [
-                    'reason' => 'ssh_host_key_unavailable',
-                    'transport' => $device->transport,
-                    'port' => $device->port,
-                ]);
-
-                return back()->with('error', __('netkeep.devices.ssh_host_key_unavailable'));
-            }
-            $hostKey = $scan['keys'];
-            $fingerprint = $scan['fingerprint'];
-        }
-
-        $approved = $approval->approve(
-            $device,
-            $request->user(),
-            $addresses,
-            $hostKey,
-            $fingerprint,
-        );
-        $knownHosts->write();
-        $reloaded = $oxidized->reload();
-        if (! $reloaded) {
-            $approval->invalidate($approved, DeviceApprovalStatus::Revoked);
-            $knownHosts->write();
-            abort(503, __('netkeep.devices.approval_engine_failed'));
-        }
-
-        $audit->record('device.approved', $approved, [
-            'transport' => $approved->transport,
-            'port' => $approved->port,
-            'driver' => $approved->oxidized_model,
-            'ssh_fingerprint' => $fingerprint,
-        ]);
 
         return back()->with('success', __('netkeep.devices.approved'));
     }
 
-    public function revoke(
-        Device $device,
-        DeviceApprovalService $approval,
-        KnownHostsWriter $knownHosts,
-        OxidizedClient $oxidized,
-        AuditLogger $audit,
-    ): RedirectResponse {
-        $approval->invalidate($device, DeviceApprovalStatus::Revoked);
-        $knownHosts->write();
-        $oxidized->reload();
-        $audit->record('device.approval_revoked', $device);
+    public function revoke(Device $device, RevokeDeviceApproval $revocation): RedirectResponse
+    {
+        $revocation->handle($device);
 
         return back()->with('success', __('netkeep.devices.approval_revoked'));
     }
@@ -416,7 +264,7 @@ class DeviceController extends Controller
                 'ip_address' => ['required', 'ip'],
                 'port' => ['nullable', 'integer', 'between:1,65535'],
                 'transport' => ['nullable', Rule::in(['ssh', 'telnet'])],
-                'oxidized_model' => ['required', 'alpha_dash:ascii', 'max:120', $this->checkModel()],
+                'oxidized_model' => ['required', 'alpha_dash:ascii', 'max:120', DeviceRules::allowedModel()],
                 'enabled' => ['nullable', Rule::in(['0', '1'])],
             ]);
             if ($rowValidator->fails()) {
@@ -468,67 +316,15 @@ class DeviceController extends Controller
     private function validated(Request $request, ?Device $device = null): array
     {
         $data = $request->validate([
-            'name' => ['required', 'string', 'max:255', Rule::unique('devices')->ignore($device?->id)->whereNull('deleted_at')],
-            'hostname' => ['nullable', 'string', 'max:255'],
-            'ip_address' => ['required', 'ip'],
-            'port' => ['required', 'integer', 'between:1,65535'],
-            'transport' => ['required', Rule::in(['ssh', 'telnet'])],
-            'manufacturer' => ['nullable', 'string', 'max:120'],
-            'hardware_model' => ['nullable', 'string', 'max:120'],
-            'oxidized_model' => ['required', 'alpha_dash:ascii', 'max:120', $this->checkModel()],
-            'site_id' => ['nullable', 'exists:sites,id'],
-            'device_group_id' => ['nullable', 'exists:device_groups,id'],
-            'credential_profile_id' => ['nullable', 'exists:credential_profiles,id'],
-            'username_override' => ['nullable', 'string', 'max:255'],
-            'password_override' => ['nullable', 'string', 'max:10000'],
-            'enable_secret_override' => ['nullable', 'string', 'max:10000'],
-            'backup_interval' => ['required', 'integer', 'between:300,604800'],
-            'timeout' => ['required', 'integer', 'between:5,300'],
-            'enabled' => ['boolean'],
-            'remove_secrets' => ['nullable', 'boolean'],
-            'tags' => ['array', 'max:30'],
-            'tags.*' => ['nullable', 'string', 'max:64'],
+            ...DeviceRules::rules($device),
             'tag_list' => ['nullable', 'string', 'max:2000'],
         ]);
-
         if ($request->has('tag_list')) {
-            $data['tags'] = collect(explode(',', (string) ($data['tag_list'] ?? '')))
-                ->map(fn (string $tag): string => trim($tag))
-                ->filter()
-                ->unique()
-                ->take(30)
-                ->values()
-                ->all();
+            $data['tags'] = explode(',', (string) ($data['tag_list'] ?? ''));
         }
         unset($data['tag_list']);
-        $data['custom_model_id'] = CustomModel::query()
-            ->where('slug', $data['oxidized_model'])
-            ->value('id');
 
-        return $data;
-    }
-
-    /**
-     * @param  array<int, string>  $tags
-     * @return array<int, int>
-     */
-    private function tagIds(array $tags): array
-    {
-        return collect($tags)
-            ->filter()
-            ->map(fn (string $tag): int => Tag::query()->firstOrCreate(['name' => trim($tag)])->id)
-            ->unique()
-            ->values()
-            ->all();
-    }
-
-    private function checkModel(): Closure
-    {
-        return static function (string $attribute, mixed $value, Closure $fail): void {
-            if (is_string($value) && DeviceSafetyPolicy::blockedApiModel($value)) {
-                $fail(__('netkeep.devices.api_model_blocked'));
-            }
-        };
+        return DeviceRules::normalize($data);
     }
 
     /** @return list<string> */

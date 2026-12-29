@@ -1,5 +1,89 @@
 import { defineMessages } from './define-messages';
 export const apiMessages = defineMessages({
+    'api.action.device_approve': {
+        en: 'Approve device',
+        pt_BR: 'Aprovar equipamento',
+        es: 'Aprobar equipo',
+        fr: 'Approuver l’équipement',
+    },
+    'api.action.device_revoke_approval': {
+        en: 'Revoke device approval',
+        pt_BR: 'Revogar aprovação do equipamento',
+        es: 'Revocar aprobación del equipo',
+        fr: 'Révoquer l’approbation de l’équipement',
+    },
+    'api.action.device_force_collect': {
+        en: 'Force collection',
+        pt_BR: 'Forçar coleta',
+        es: 'Forzar recolección',
+        fr: 'Forcer la collecte',
+    },
+    'api.action.device_diagnostics': {
+        en: 'Run diagnostics',
+        pt_BR: 'Executar diagnóstico',
+        es: 'Ejecutar diagnóstico',
+        fr: 'Lancer le diagnostic',
+    },
+    'api.action.collection_run_trace_export': {
+        en: 'Export raw trace',
+        pt_BR: 'Exportar trace bruto',
+        es: 'Exportar trace sin procesar',
+        fr: 'Exporter la trace brute',
+    },
+    'api.action.model_publish': {
+        en: 'Publish model',
+        pt_BR: 'Publicar modelo',
+        es: 'Publicar modelo',
+        fr: 'Publier le modèle',
+    },
+    'api.action.model_test': {
+        en: 'Test model',
+        pt_BR: 'Testar modelo',
+        es: 'Probar modelo',
+        fr: 'Tester le modèle',
+    },
+    'api.action.data_protection_destination_save': {
+        en: 'Save data protection destination',
+        pt_BR: 'Salvar destino da proteção de dados',
+        es: 'Guardar destino de protección de datos',
+        fr: 'Enregistrer la destination de protection des données',
+    },
+    'api.action.data_protection_backup_run': {
+        en: 'Run backup',
+        pt_BR: 'Executar backup',
+        es: 'Ejecutar respaldo',
+        fr: 'Lancer la sauvegarde',
+    },
+    'api.action.data_protection_mirror_run': {
+        en: 'Mirror to Git',
+        pt_BR: 'Espelhar no Git',
+        es: 'Replicar en el espejo Git',
+        fr: 'Mettre à jour le miroir Git',
+    },
+    'api.action.user_invite': {
+        en: 'Invite user',
+        pt_BR: 'Convidar usuário',
+        es: 'Invitar usuario',
+        fr: 'Inviter un utilisateur',
+    },
+    'api.action.user_update': {
+        en: 'Change user',
+        pt_BR: 'Alterar usuário',
+        es: 'Modificar usuario',
+        fr: 'Modifier l’utilisateur',
+    },
+    'api.action.user_resend_invitation': {
+        en: 'Resend invitation',
+        pt_BR: 'Reenviar convite',
+        es: 'Reenviar invitación',
+        fr: 'Renvoyer l’invitation',
+    },
+    'api.action.system_update': {
+        en: 'Change system settings',
+        pt_BR: 'Alterar configurações do sistema',
+        es: 'Modificar configuración del sistema',
+        fr: 'Modifier les paramètres système',
+    },
     'api.tokens': {
         en: 'API tokens',
         pt_BR: 'Tokens de API',
@@ -251,24 +335,6 @@ export const apiMessages = defineMessages({
         pt_BR: 'Falhou',
         es: 'Falló',
         fr: 'Échec',
-    },
-    'api.device': {
-        en: 'Approve device',
-        pt_BR: 'Aprovar equipamento',
-        es: 'Aprobar equipo',
-        fr: 'Approuver l’équipement',
-    },
-    'api.withdraw': {
-        en: 'Revoke device approval',
-        pt_BR: 'Revogar aprovação do equipamento',
-        es: 'Revocar aprobación del equipo',
-        fr: 'Révoquer l’approbation de l’équipement',
-    },
-    'api.collect': {
-        en: 'Force collection',
-        pt_BR: 'Forçar coleta',
-        es: 'Forzar recopilación',
-        fr: 'Forcer la collecte',
     },
     'api.expiredRequest': {
         en: 'Expired',

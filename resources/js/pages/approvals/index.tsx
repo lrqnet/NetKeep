@@ -7,9 +7,21 @@ import { Button } from '@/components/ui/button';
 import { useI18n } from '@/i18n';
 
 const actions = {
-    'device.approve': 'api.device',
-    'device.revoke_approval': 'api.withdraw',
-    'device.force_collect': 'api.collect',
+    'device.approve': 'api.action.device_approve',
+    'device.revoke_approval': 'api.action.device_revoke_approval',
+    'device.force_collect': 'api.action.device_force_collect',
+    'device.diagnostics': 'api.action.device_diagnostics',
+    'collection_run.trace_export': 'api.action.collection_run_trace_export',
+    'model.publish': 'api.action.model_publish',
+    'model.test': 'api.action.model_test',
+    'data_protection.destination_save':
+        'api.action.data_protection_destination_save',
+    'data_protection.backup_run': 'api.action.data_protection_backup_run',
+    'data_protection.mirror_run': 'api.action.data_protection_mirror_run',
+    'user.invite': 'api.action.user_invite',
+    'user.update': 'api.action.user_update',
+    'user.resend_invitation': 'api.action.user_resend_invitation',
+    'system.update': 'api.action.system_update',
 } as const;
 const statuses = {
     expired: 'api.expiredRequest',

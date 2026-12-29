@@ -6,6 +6,6 @@
     "rollback_safe": false,
     "requires_host_steps": false,
     "estimated_downtime_seconds": 300,
-    "validation_report_sha256": "07bbea9a25a301e266fdc16f1fc5df412d3d8019560df0873318f7ae93d6060f",
+    "validation_report_sha256": "bfbb89f251f6fa23090aee7898b420b4f7b8ed336a48bec5bd2af3e5fd0b80e3",
     "validated_source_version": "1.2.0"
 }

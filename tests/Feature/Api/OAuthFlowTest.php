@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api;
 
 use App\Enums\UserRole;
+use App\Models\AuditEvent;
 use App\Models\OAuthClient;
 use App\Models\Organization;
 use App\Models\User;
@@ -268,7 +269,8 @@ class OAuthFlowTest extends ApiTestCase
             ->post(self::HOST.'/mcp-clients/'.$pending.'/approve')
             ->assertSessionHas('success');
         $this->assertFalse(OAuthClient::query()->findOrFail($pending)->revoked);
-        $this->assertDatabaseHas('audit_events', ['action' => 'oauth.client_approved', 'user_id' => $admin->id]);
+        $this->assertDatabaseHas('audit_events', ['action' => 'oauth.client_approved', 'user_id' => $admin->id, 'subject_id' => null]);
+        $this->assertSame($pending, AuditEvent::query()->where('action', 'oauth.client_approved')->sole()->metadata['subject_key'] ?? null);
 
         $operator = User::factory()->create(['role' => UserRole::Operator]);
         $this->actingAs($operator)->get(self::HOST.'/mcp-clients')->assertForbidden();

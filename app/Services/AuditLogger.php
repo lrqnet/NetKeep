@@ -17,6 +17,11 @@ class AuditLogger
         $request ??= request();
 
         $token = $request->user()?->currentAccessToken();
+        $key = $subject?->getKey();
+        if ($key !== null && ! is_int($key) && ! ctype_digit((string) $key)) {
+            $metadata = ['subject_key' => (string) $key, ...$metadata];
+            $key = null;
+        }
 
         return AuditEvent::query()->create([
             'user_id' => $request->user()?->getAuthIdentifier(),
@@ -25,7 +30,7 @@ class AuditLogger
             'oauth_client_id' => $request->attributes->get('netkeep.oauth_client_id'),
             'action' => $action,
             'subject_type' => $subject?->getMorphClass(),
-            'subject_id' => $subject?->getKey(),
+            'subject_id' => $key,
             'ip_address' => $request->ip(),
             'user_agent' => mb_substr((string) $request->userAgent(), 0, 1000),
             'metadata' => $this->sanitize($metadata),

@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureRecentPassword;
 use App\Http\Middleware\EnsureRole;
 use App\Http\Middleware\EnsureSetupComplete;
 use App\Http\Middleware\EnsureTrustedHost;
+use App\Http\Middleware\GuardApiAccess;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SecurityHeaders;
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->prepend(ConfigureSessionSecurity::class);
+        $middleware->append(GuardApiAccess::class);
         $middleware->encryptCookies(except: ['appearance', 'netkeep_locale', 'sidebar_state']);
         $middleware->validateCsrfTokens(except: [
             'internal/oxidized/events',

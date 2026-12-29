@@ -20,6 +20,7 @@ class ConfigureSessionSecurity
         $canonical = $canonicalUrls->url();
         $isIpHost = CanonicalUrlService::isIpHost($request->getHost());
         $unsafeRecovery = $isIpHost
+            && ! GuardApiAccess::matches($request)
             && ! $request->isSecure()
             && Schema::hasTable('organizations')
             && app(DangerousFeatureService::class)->enabled(DangerousFeature::HttpIpLogin);

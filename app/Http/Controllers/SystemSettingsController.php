@@ -40,6 +40,16 @@ class SystemSettingsController extends Controller
         ]);
     }
 
+    public function rootCa(): \Symfony\Component\HttpFoundation\Response
+    {
+        $path = rtrim((string) config('netkeep.caddy_data_path', '/data/caddy'), '/').'/pki/authorities/local/root.crt';
+        if (! is_file($path) || ! is_readable($path) || ! filesize($path)) {
+            return response(__('netkeep.system.ca_missing'), 404, ['Content-Type' => 'text/plain; charset=UTF-8']);
+        }
+
+        return response()->download($path, 'netkeep-root-ca.crt', ['Content-Type' => 'application/x-x509-ca-cert']);
+    }
+
     public function update(
         Request $request,
         AuditLogger $audit,
@@ -48,7 +58,12 @@ class SystemSettingsController extends Controller
         CaddyTlsConfigService $caddy,
         OxidizedEngineConfigService $engine,
     ): RedirectResponse {
+        if (is_string($request->input('api_addresses'))) {
+            $request->merge(['api_addresses' => preg_split('/[\s,]+/', $request->input('api_addresses'), -1, PREG_SPLIT_NO_EMPTY)]);
+        }
         $data = $request->validate([
+            'api_addresses' => ['nullable', 'array', 'list', 'max:8'],
+            'api_addresses.*' => ['required', 'string', 'ip', 'distinct'],
             'name' => ['required', 'string', 'max:120'],
             'locale' => ['required', Rule::in(SupportedLocale::values())],
             'timezone' => ['required', 'timezone'],
@@ -70,6 +85,11 @@ class SystemSettingsController extends Controller
             RecentPassword::require($request);
         }
         $organization = Organization::query()->firstOrFail();
+        $addresses = $organization->api_addresses ?? [];
+        if ($request->exists('api_addresses')) {
+            $addresses = array_values(array_unique(array_map(fn (string $ip): string => (string) CanonicalUrlService::ipLiteral($ip), $data['api_addresses'] ?? [])));
+        }
+        $addressesChanged = $addresses !== ($organization->api_addresses ?? []);
         $settings = array_merge($organization->settings ?? [], [
             'default_backup_interval' => (int) $data['default_backup_interval'],
             'default_timeout' => (int) $data['default_timeout'],
@@ -84,7 +104,7 @@ class SystemSettingsController extends Controller
             return back()->withErrors(['canonical_url' => __('netkeep.system.canonical_url_origin_only')]);
         }
         try {
-            $tlsReloadScheduled = $caddy->configure($canonicalUrl);
+            $tlsReloadScheduled = $caddy->configure($canonicalUrl, true, $addresses);
         } catch (\Throwable) {
             return back()->withErrors(['canonical_url' => __('netkeep.system.canonical_tls_failed')]);
         }
@@ -110,6 +130,7 @@ class SystemSettingsController extends Controller
         }
 
         $organization->update([
+            'api_addresses' => $addresses,
             'name' => $data['name'],
             'locale' => $data['locale'],
             'timezone' => $data['timezone'],
@@ -118,6 +139,9 @@ class SystemSettingsController extends Controller
             'logo_path' => $logoPath,
             'settings' => $settings,
         ]);
+        if ($addressesChanged) {
+            $audit->record('system.api_addresses.updated', $organization, ['addresses' => $addresses]);
+        }
         $audit->record('system.settings_updated', $organization, [
             'domain' => $organization->domain,
             'locale' => $organization->locale,

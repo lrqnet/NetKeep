@@ -32,9 +32,11 @@ type Organization = {
     locale: string;
     timezone: string;
     domain: string | null;
+    api_addresses: string[] | null;
     canonical_url: string | null;
     logo_path: string | null;
     settings: {
+        dangerous_features?: { http_ip_api?: { source_cidrs?: string[] } };
         default_backup_interval?: number;
         default_timeout?: number;
         full_backup_retention_days?: number;
@@ -55,6 +57,12 @@ export default function SystemSettings({
 }) {
     const { t } = useI18n();
     const { auth, availableLocales } = usePage().props;
+    const [cidrs, setCidrs] = useState(
+        organization.settings?.dangerous_features?.http_ip_api?.source_cidrs?.join(
+            ', ',
+        ) ?? '',
+    );
+    const [cidrError, setCidrError] = useState('');
     const [interval, setIntervalValue] = useState(
         organization.settings?.default_backup_interval ?? 3600,
     );
@@ -196,6 +204,34 @@ export default function SystemSettings({
                                     <p className="flex gap-2 text-xs leading-5 text-muted-foreground">
                                         <Globe2 className="mt-0.5 size-4 shrink-0" />
                                         {t('system.domain_hint')}
+                                    </p>
+                                    <FormField
+                                        label={t('system.api_addresses')}
+                                        name="api_addresses"
+                                        defaultValue={
+                                            organization.api_addresses?.join(
+                                                ', ',
+                                            ) ?? ''
+                                        }
+                                        error={
+                                            errors.api_addresses ??
+                                            Object.entries(errors).find(
+                                                ([key]) =>
+                                                    key.startsWith(
+                                                        'api_addresses.',
+                                                    ),
+                                            )?.[1]
+                                        }
+                                    />
+                                    <p className="text-xs leading-5 text-muted-foreground">
+                                        {t('system.api_addresses_help')}{' '}
+                                        <a
+                                            className="underline"
+                                            href="/system/root-ca"
+                                            download
+                                        >
+                                            {t('system.download_ca')}
+                                        </a>
                                     </p>
                                     <FormField
                                         label={t('system.new_logo')}
@@ -352,6 +388,22 @@ export default function SystemSettings({
                                                           )}
                                                 </p>
                                             </div>
+                                            {feature === 'http_ip_api' && (
+                                                <FormField
+                                                    label={t(
+                                                        'system.source_cidrs',
+                                                    )}
+                                                    name="source_cidrs"
+                                                    value={cidrs}
+                                                    disabled={enabled}
+                                                    onChange={(event) =>
+                                                        setCidrs(
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                    error={cidrError}
+                                                />
+                                            )}
                                             <Button
                                                 type="button"
                                                 variant={
@@ -383,9 +435,33 @@ export default function SystemSettings({
                                                         {
                                                             enabled: !enabled,
                                                             confirmation,
+                                                            ...(feature ===
+                                                                'http_ip_api' &&
+                                                            !enabled
+                                                                ? {
+                                                                      source_cidrs:
+                                                                          cidrs
+                                                                              .split(
+                                                                                  /[\s,]+/,
+                                                                              )
+                                                                              .filter(
+                                                                                  Boolean,
+                                                                              ),
+                                                                  }
+                                                                : {}),
                                                         },
                                                         {
                                                             preserveScroll: true,
+                                                            onError: (errors) =>
+                                                                setCidrError(
+                                                                    Object.values(
+                                                                        errors,
+                                                                    )[0] ?? '',
+                                                                ),
+                                                            onSuccess: () =>
+                                                                setCidrError(
+                                                                    '',
+                                                                ),
                                                         },
                                                     );
                                                 }}

@@ -6,6 +6,7 @@ use App\Services\CanonicalUrlService;
 use Illuminate\Database\Eloquent\Model;
 
 /**
+ * @property list<string>|null $api_addresses
  * @property int $id
  * @property string $name
  * @property string $locale
@@ -29,6 +30,7 @@ class Organization extends Model
     {
         return [
             'settings' => 'array',
+            'api_addresses' => 'array',
             'setup_completed_at' => 'immutable_datetime',
         ];
     }

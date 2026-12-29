@@ -302,6 +302,18 @@ export const administrationMessages = defineMessages({
         es: 'Configuración exportada',
         fr: 'Configuration exportée',
     },
+    'audit.action.system.api_addresses.updated': {
+        en: 'API IP addresses updated',
+        pt_BR: 'Endereços IP da API atualizados',
+        es: 'Direcciones IP de la API actualizadas',
+        fr: 'Adresses IP de l’API mises à jour',
+    },
+    'audit.action.security.http_ip_api.used': {
+        en: 'HTTP access by IP to the API or MCP',
+        pt_BR: 'Acesso à API ou ao MCP por IP via HTTP',
+        es: 'Acceso a la API o MCP por IP mediante HTTP',
+        fr: 'Accès à l’API ou à MCP par IP en HTTP',
+    },
     'audit.action.system.settings_updated': {
         en: 'System settings updated',
         pt_BR: 'Configurações do sistema atualizadas',
@@ -853,6 +865,36 @@ export const administrationMessages = defineMessages({
         pt_BR: 'Transporte Telnet',
         es: 'Transporte Telnet',
         fr: 'Transport Telnet',
+    },
+    'system.api_addresses': {
+        en: 'API IP addresses',
+        pt_BR: 'Endereços IP da API',
+        es: 'Direcciones IP de la API',
+        fr: 'Adresses IP de l’API',
+    },
+    'system.api_addresses_help': {
+        en: 'Enter up to 8 IPv4 or IPv6 addresses separated by commas. Additional IPs serve only API, MCP and OAuth traffic. Trust the internal CA on each client.',
+        pt_BR: 'Informe até 8 endereços IPv4 ou IPv6 separados por vírgulas. IPs adicionais atendem apenas API, MCP e OAuth. Instale a CA interna em cada cliente.',
+        es: 'Indique hasta 8 direcciones IPv4 o IPv6 separadas por comas. Las IP adicionales solo sirven API, MCP y OAuth. Instale la CA interna en cada cliente.',
+        fr: 'Saisissez jusqu’à 8 adresses IPv4 ou IPv6 séparées par des virgules. Les IP supplémentaires sont réservées à l’API, MCP et OAuth. Installez la CA interne sur chaque client.',
+    },
+    'system.download_ca': {
+        en: 'Download internal root CA certificate',
+        pt_BR: 'Baixar certificado raiz da CA interna',
+        es: 'Descargar certificado raíz de la CA interna',
+        fr: 'Télécharger le certificat racine de la CA interne',
+    },
+    'system.dangerous.http_ip_api': {
+        en: 'API and MCP over HTTP by IP (tokens sent in clear text)',
+        pt_BR: 'API e MCP por IP via HTTP (tokens em texto claro)',
+        es: 'API y MCP por IP mediante HTTP (tokens en texto claro)',
+        fr: 'API et MCP par IP en HTTP (jetons en clair)',
+    },
+    'system.source_cidrs': {
+        en: 'Allowed source networks (1–16 IPv4 or IPv6 CIDRs, comma-separated)',
+        pt_BR: 'Redes de origem permitidas (1 a 16 CIDRs IPv4 ou IPv6 separados por vírgulas)',
+        es: 'Redes de origen permitidas (1 a 16 CIDR IPv4 o IPv6 separados por comas)',
+        fr: 'Réseaux sources autorisés (1 à 16 CIDR IPv4 ou IPv6 séparés par des virgules)',
     },
     'system.dangerous.http_ip_login': {
         en: 'HTTP login by IP',

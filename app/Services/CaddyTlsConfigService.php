@@ -8,7 +8,8 @@ use Symfony\Component\Process\Process;
 
 class CaddyTlsConfigService
 {
-    public function configure(?string $canonicalUrl, bool $reload = true): bool
+    /** @param list<string>|null $addresses */
+    public function configure(?string $canonicalUrl, bool $reload = true, ?array $addresses = null): bool
     {
         $target = (string) config('netkeep.caddy_dynamic_path', '/config/netkeep-canonical.caddy');
         $globalTarget = (string) config('netkeep.caddy_global_path', '/config/netkeep-global.caddy');
@@ -16,8 +17,24 @@ class CaddyTlsConfigService
             return false;
         }
 
+        $addresses ??= app(CanonicalUrlService::class)->organization()->api_addresses ?? [];
+        $host = $this->host($canonicalUrl);
+        $addresses = array_values(array_filter($addresses, fn (string $ip): bool => filter_var($ip, FILTER_VALIDATE_IP)
+            && CanonicalUrlService::ipLiteral($ip) !== CanonicalUrlService::ipLiteral($host)));
         $content = $this->siteContent($canonicalUrl);
+        // Route static files through the same API host guard as application requests.
+        foreach ($addresses as $ip) {
+            $authority = str_contains($ip, ':') ? "[{$ip}]" : $ip;
+            $content .= "https://{$authority}:8443 {\n\ttls internal\n\trewrite * /index.php\n\timport netkeep_app\n}\n";
+            $content .= "http://{$authority}:8080 {\n\trewrite * /index.php\n\timport netkeep_app\n}\n";
+        }
         $globalContent = $this->globalContent($canonicalUrl);
+        if ($addresses && ! filter_var($host, FILTER_VALIDATE_IP)) {
+            $globalContent .= "default_sni {$addresses[0]}\n";
+        }
+        if (in_array('127.0.0.1', $addresses, true)) {
+            $globalContent = str_replace('http://127.0.0.1:8080/', 'http://localhost:8080/', $globalContent);
+        }
         $previous = is_file($target) ? File::get($target) : '';
         $previousGlobal = is_file($globalTarget) ? File::get($globalTarget) : '';
         $changed = $content !== $previous || $globalContent !== $previousGlobal;

@@ -11,6 +11,15 @@ class CanonicalUrlService
     /** @var array{url: ?string}|null */
     private ?array $resolved = null;
 
+    private ?Organization $organization = null;
+
+    public function organization(): ?Organization
+    {
+        $this->url();
+
+        return $this->organization;
+    }
+
     public function normalize(string $url): string
     {
         // Match the entire authority so a malformed IPv6 literal cannot be parsed as a host and port.
@@ -36,6 +45,15 @@ class CanonicalUrlService
         return 'https://'.$host.($port !== null ? ':'.$port : '');
     }
 
+    public static function ipLiteral(string $ip): ?string
+    {
+        if (! filter_var($ip, FILTER_VALIDATE_IP)) {
+            return null;
+        }
+
+        return (string) inet_ntop((string) inet_pton($ip));
+    }
+
     public static function isIpHost(string $host): bool
     {
         if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
@@ -56,6 +74,7 @@ class CanonicalUrlService
     public function forget(): void
     {
         $this->resolved = null;
+        $this->organization = null;
     }
 
     private function lookup(): ?string
@@ -64,7 +83,7 @@ class CanonicalUrlService
             return null;
         }
 
-        $organization = Organization::query()->first();
+        $organization = $this->organization = Organization::query()->first();
         if (! $organization) {
             return null;
         }

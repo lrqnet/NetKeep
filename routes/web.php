@@ -263,11 +263,14 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/system', [SystemSettingsController::class, 'index'])
             ->middleware('role:owner,administrator')
             ->name('system.index');
+        Route::get('/system/root-ca', [SystemSettingsController::class, 'rootCa'])
+            ->middleware('role:owner,administrator')
+            ->name('system.root-ca');
         Route::put('/system', [SystemSettingsController::class, 'update'])
             ->middleware(['role:owner,administrator', 'password.confirm'])
             ->name('system.update');
         Route::patch('/system/dangerous-features/{feature}', [DangerousFeatureController::class, 'update'])
-            ->whereIn('feature', ['raw_ruby', 'telnet', 'http_ip_login', 'automatic_updates', 'unreviewed_drivers'])
+            ->whereIn('feature', ['raw_ruby', 'telnet', 'http_ip_login', 'http_ip_api', 'automatic_updates', 'unreviewed_drivers'])
             ->middleware(['role:owner', 'password.confirm', 'throttle:6,10'])
             ->name('system.dangerous-features.update');
     });

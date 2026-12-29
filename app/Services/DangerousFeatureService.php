@@ -20,17 +20,19 @@ class DangerousFeatureService
         return (bool) data_get($this->settings, "dangerous_features.{$feature->value}.enabled", false);
     }
 
-    public function set(DangerousFeature $feature, bool $enabled, User $owner): Organization
+    /** @param list<string> $cidrs */
+    public function set(DangerousFeature $feature, bool $enabled, User $owner, array $cidrs = []): Organization
     {
         if (! $owner->role->canManageOwnership()) {
             throw new AuthorizationException;
         }
 
-        $organization = DB::transaction(function () use ($feature, $enabled, $owner): Organization {
+        $organization = DB::transaction(function () use ($feature, $enabled, $owner, $cidrs): Organization {
             $organization = Organization::query()->lockForUpdate()->firstOrFail();
             $settings = $organization->settings ?? [];
             data_set($settings, "dangerous_features.{$feature->value}", [
                 'enabled' => $enabled,
+                ...($feature === DangerousFeature::HttpIpApi && $enabled ? ['source_cidrs' => $cidrs] : []),
                 'accepted_by' => $enabled ? $owner->id : null,
                 'accepted_at' => $enabled ? now()->toIso8601String() : null,
             ]);

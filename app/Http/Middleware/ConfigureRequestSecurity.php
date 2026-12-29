@@ -14,6 +14,9 @@ class ConfigureRequestSecurity
     {
         $canonicalUrls = app(CanonicalUrlService::class);
         $canonicalUrls->configure();
+        if (GuardApiAccess::matches($request)) {
+            return $next($request);
+        }
         $canonical = $canonicalUrls->url();
         $canonicalHost = $canonical ? (string) parse_url($canonical, PHP_URL_HOST) : null;
         $isIpHost = CanonicalUrlService::isIpHost($request->getHost());

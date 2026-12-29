@@ -160,6 +160,8 @@ return [
     ],
     'system' => [
         'updated' => 'System settings updated.',
+        'ca_missing' => 'Internal CA certificate unavailable.',
+        'invalid_cidr' => 'Enter a valid IPv4 or IPv6 CIDR.',
         'canonical_url_origin_only' => 'The canonical URL must contain only scheme, host, and optional port.',
         'canonical_tls_failed' => 'The HTTPS configuration could not be safely applied. The previous configuration was preserved.',
         'engine_security_failed' => 'Oxidized did not accept the safe collection limits. The previous configuration was preserved.',

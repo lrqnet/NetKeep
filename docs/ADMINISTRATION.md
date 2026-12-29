@@ -202,6 +202,8 @@ são auditados sem senha ou dados do manifesto.
 
 ## Tokens de API e aprovações
 
+Consulte o [guia do MCP](MCP.md) para configurar um cliente por HTTP ou stdio.
+
 Em **Preferências → Tokens de API**, informe um nome que identifique o cliente
 e selecione os escopos necessários. **Selecionar apenas leitura** substitui a
 seleção pelos escopos de leitura disponíveis para seu perfil. A validade padrão

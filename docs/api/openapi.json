@@ -40,6 +40,30 @@
     },
     {
       "name": "Collections"
+    },
+    {
+      "name": "Status"
+    },
+    {
+      "name": "Integrations"
+    },
+    {
+      "name": "Notifications"
+    },
+    {
+      "name": "Users"
+    },
+    {
+      "name": "Data-Protection"
+    },
+    {
+      "name": "Audit"
+    },
+    {
+      "name": "System"
+    },
+    {
+      "name": "Updates"
     }
   ],
   "paths": {
@@ -632,6 +656,1355 @@
         ],
         "x-netkeep-approval": true
       }
+    },
+    "/status": {
+      "get": {
+        "operationId": "indexStatus",
+        "tags": [
+          "Status"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "status:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "status:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/integrations/inventory": {
+      "get": {
+        "operationId": "indexIntegration",
+        "tags": [
+          "Integrations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "integrations:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "integrations:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ]
+      },
+      "post": {
+        "operationId": "storeIntegration",
+        "tags": [
+          "Integrations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "integrations:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "integrations:write",
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationStoreInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/inventory/{source}": {
+      "get": {
+        "operationId": "showIntegration",
+        "tags": [
+          "Integrations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "integrations:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "integrations:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateIntegration",
+        "tags": [
+          "Integrations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "integrations:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "integrations:write",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationUpdateInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/conflicts": {
+      "get": {
+        "operationId": "conflictsIntegration",
+        "tags": [
+          "Integrations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "integrations:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "integrations:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ]
+      }
+    },
+    "/integrations/conflicts/{device}/resolve": {
+      "post": {
+        "operationId": "resolveIntegration",
+        "tags": [
+          "Integrations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "integrations:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "integrations:write",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "device",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IntegrationResolveInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/integrations/inventory/{source}/sync": {
+      "post": {
+        "operationId": "syncIntegration",
+        "tags": [
+          "Integrations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "integrations:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "integrations:write",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "source",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
+      }
+    },
+    "/notifications/channels": {
+      "get": {
+        "operationId": "indexNotificationChannel",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "notifications:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "notifications:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ]
+      },
+      "post": {
+        "operationId": "storeNotificationChannel",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "notifications:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "notifications:write",
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChannelStoreInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/channels/{channel}": {
+      "get": {
+        "operationId": "showNotificationChannel",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "notifications:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "notifications:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateNotificationChannel",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "notifications:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "notifications:write",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationChannelUpdateInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/notifications/channels/{channel}/test": {
+      "post": {
+        "operationId": "testNotificationChannel",
+        "tags": [
+          "Notifications"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "notifications:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "notifications:write",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "channel",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ]
+      }
+    },
+    "/users": {
+      "get": {
+        "operationId": "indexUser",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "users:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "users:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ]
+      },
+      "post": {
+        "operationId": "storeUser",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "users:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "users:write",
+        "responses": {
+          "202": {
+            "description": "Pending approval"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "x-netkeep-approval": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserStoreInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{user}": {
+      "get": {
+        "operationId": "showUser",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "users:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "users:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateUser",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "users:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "users:write",
+        "responses": {
+          "202": {
+            "description": "Pending approval"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "x-netkeep-approval": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserUpdateInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/users/{user}/resend-invitation": {
+      "post": {
+        "operationId": "resendUser",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "users:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "users:write",
+        "responses": {
+          "202": {
+            "description": "Pending approval"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "x-netkeep-approval": true,
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserResendInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/data-protection/destinations": {
+      "get": {
+        "operationId": "indexDataProtection",
+        "tags": [
+          "Data-Protection"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "data-protection:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "data-protection:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ]
+      },
+      "post": {
+        "operationId": "storeDataProtection",
+        "tags": [
+          "Data-Protection"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "data-protection:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "data-protection:write",
+        "responses": {
+          "202": {
+            "description": "Pending approval"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "x-netkeep-approval": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataProtectionStoreInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/data-protection/destinations/{destination}": {
+      "get": {
+        "operationId": "showDataProtection",
+        "tags": [
+          "Data-Protection"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "data-protection:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "data-protection:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "destination",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateDataProtection",
+        "tags": [
+          "Data-Protection"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "data-protection:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "data-protection:write",
+        "responses": {
+          "202": {
+            "description": "Pending approval"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "destination",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "x-netkeep-approval": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataProtectionUpdateInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/data-protection/destinations/{destination}/backup": {
+      "post": {
+        "operationId": "backupDataProtection",
+        "tags": [
+          "Data-Protection"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "data-protection:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "data-protection:write",
+        "responses": {
+          "202": {
+            "description": "Pending approval"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "destination",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "x-netkeep-approval": true,
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataProtectionBackupInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/data-protection/destinations/{destination}/mirror": {
+      "post": {
+        "operationId": "mirrorDataProtection",
+        "tags": [
+          "Data-Protection"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "data-protection:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "data-protection:write",
+        "responses": {
+          "202": {
+            "description": "Pending approval"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "name": "destination",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "x-netkeep-approval": true,
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DataProtectionMirrorInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/audit": {
+      "get": {
+        "operationId": "indexAudit",
+        "tags": [
+          "Audit"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "audit:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "audit:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "name": "action",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "origin",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "api_token_id",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/system": {
+      "get": {
+        "operationId": "indexSystemSettings",
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "system:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "system:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "patch": {
+        "operationId": "updateSystemSettings",
+        "tags": [
+          "System"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "system:write"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "system:write",
+        "responses": {
+          "202": {
+            "description": "Pending approval"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IfMatch"
+          }
+        ],
+        "x-netkeep-approval": true,
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SystemSettingsUpdateInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/updates": {
+      "get": {
+        "operationId": "indexUpdate",
+        "tags": [
+          "Updates"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "updates:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "updates:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/updates/operations": {
+      "get": {
+        "operationId": "operationsUpdate",
+        "tags": [
+          "Updates"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "updates:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "updates:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -822,6 +2195,379 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "IntegrationStoreInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "sync_interval": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "filter_site": {
+            "type": "string"
+          },
+          "filter_tag": {
+            "type": "string"
+          },
+          "link_duplicates": {
+            "type": "boolean"
+          },
+          "grace_period": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "base_url",
+          "token",
+          "sync_interval"
+        ]
+      },
+      "IntegrationUpdateInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "sync_interval": {
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "filter_site": {
+            "type": "string"
+          },
+          "filter_tag": {
+            "type": "string"
+          },
+          "link_duplicates": {
+            "type": "boolean"
+          }
+        }
+      },
+      "IntegrationResolveInput": {
+        "type": "object",
+        "properties": {
+          "primary_device_id": {
+            "type": "integer"
+          }
+        }
+      },
+      "NotificationChannelStoreInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "config": {
+            "type": "object",
+            "properties": {
+              "api_key": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "url": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "secret": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "bot_token": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "chat_id": {
+                "type": "string"
+              },
+              "host": {
+                "type": "string"
+              },
+              "port": {
+                "type": "integer"
+              },
+              "encryption": {
+                "type": "string"
+              },
+              "username": {
+                "type": "string"
+              },
+              "password": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "from": {
+                "type": "string"
+              },
+              "to": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "events",
+          "config"
+        ]
+      },
+      "NotificationChannelUpdateInput": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "UserStoreInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "role",
+          "locale"
+        ]
+      },
+      "UserUpdateInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "UserResendInput": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "DataProtectionStoreInput": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "config": {
+            "type": "object",
+            "properties": {
+              "encryption_mode": {
+                "type": "string"
+              },
+              "password": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "recipient": {
+                "type": "string"
+              },
+              "endpoint": {
+                "type": "string"
+              },
+              "bucket": {
+                "type": "string"
+              },
+              "region": {
+                "type": "string"
+              },
+              "key": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "secret": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "url": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "auth_type": {
+                "type": "string"
+              },
+              "token": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "private_key": {
+                "type": "string",
+                "writeOnly": true
+              },
+              "confirm_private": {
+                "type": "boolean"
+              }
+            }
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "config"
+        ]
+      },
+      "DataProtectionUpdateInput": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "minimum_copies": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "DataProtectionBackupInput": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "DataProtectionMirrorInput": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "SystemSettingsUpdateInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "locale": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "canonical_url": {
+            "type": "string"
+          },
+          "api_addresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "remove_logo": {
+            "type": "boolean"
+          },
+          "default_backup_interval": {
+            "type": "integer"
+          },
+          "default_timeout": {
+            "type": "integer"
+          },
+          "full_backup_retention_days": {
+            "type": "integer"
+          },
+          "collection_concurrency": {
+            "type": "integer"
+          },
+          "high_concurrency_confirmation": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
           }
         }
       }

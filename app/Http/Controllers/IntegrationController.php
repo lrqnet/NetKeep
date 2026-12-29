@@ -2,18 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Admin\CreateSource;
+use App\Actions\Admin\ResolveConflict;
+use App\Actions\Admin\SyncSource;
+use App\Actions\Admin\UpdateSource;
 use App\Enums\DeviceStatus;
-use App\Exceptions\InventorySyncBusy;
+use App\Exceptions\ActionFailed;
 use App\Models\Device;
 use App\Models\InventorySource;
-use App\Services\AuditLogger;
-use App\Services\InventorySynchronizer;
-use App\Services\OutboundUrlGuard;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -73,100 +73,42 @@ class IntegrationController extends Controller
             ->header('Cache-Control', 'no-store, private');
     }
 
-    public function resolveInventoryConflict(Request $request, Device $device, InventorySynchronizer $sync, AuditLogger $audit): RedirectResponse
+    public function resolveInventoryConflict(Request $request, Device $device, ResolveConflict $action): RedirectResponse
     {
-        $data = $request->validate(['primary_device_id' => ['required', 'integer', 'exists:devices,id']]);
-        $primary = Device::query()->findOrFail((int) $data['primary_device_id']);
         try {
-            $sync->resolveConflict($device, $primary);
-        } catch (\DomainException|\RuntimeException) {
-            return back()->with('error', __('netkeep.integrations.conflict_unresolved'));
+            $action->handle($request, $device);
+        } catch (ActionFailed $failure) {
+            return $this->refuse($failure);
         }
-        $audit->record('integration.conflict_resolved', $primary, ['archived_device_id' => $device->id]);
 
         return back()->with('success', __('netkeep.integrations.conflict_resolved'));
     }
 
-    public function storeInventory(Request $request, AuditLogger $audit, OutboundUrlGuard $urls): RedirectResponse
+    public function storeInventory(Request $request, CreateSource $action): RedirectResponse
     {
-        $data = $request->validate([
-            'type' => ['required', Rule::in(['librenms', 'netbox'])],
-            'name' => ['required', 'string', 'max:120'],
-            'base_url' => ['required', 'url:http,https', 'max:1000', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (parse_url((string) $value, PHP_URL_USER) || parse_url((string) $value, PHP_URL_PASS)) {
-                    $fail(__('netkeep.integrations.url_credentials'));
-                }
-            }],
-            'token' => ['required', 'string', 'max:10000'],
-            'sync_interval' => ['required', 'integer', 'between:300,86400'],
-            'enabled' => ['boolean'],
-            'grace_period' => ['nullable', 'integer', 'between:300,2592000'],
-            'filter_site' => ['nullable', 'string', 'max:255'],
-            'filter_tag' => ['nullable', 'string', 'max:255'],
-            'link_duplicates' => ['nullable', 'boolean'],
-        ]);
-        $urls->assertAllowed($data['base_url']);
-        $data['settings'] = ['grace_period' => (int) ($data['grace_period'] ?? 86400), 'filter_site' => trim($data['filter_site'] ?? ''), 'filter_tag' => trim($data['filter_tag'] ?? ''), 'link_duplicates' => (bool) ($data['link_duplicates'] ?? false)];
-        unset($data['grace_period'], $data['filter_site'], $data['filter_tag'], $data['link_duplicates']);
-        $source = InventorySource::query()->create($data);
-        $audit->record('integration.inventory_created', $source, ['type' => $source->type, 'base_url' => $source->base_url]);
+        $action->handle($request);
 
         return back()->with('success', __('netkeep.integrations.inventory_created'));
     }
 
-    public function syncInventory(InventorySource $source, InventorySynchronizer $sync, AuditLogger $audit): RedirectResponse
+    public function syncInventory(InventorySource $source, SyncSource $action): RedirectResponse
     {
         try {
-            $result = $sync->sync($source);
-            $audit->record('integration.inventory_synced', $source, $result);
+            $result = $action->handle($source);
+        } catch (ActionFailed $failure) {
+            if ($failure->problemCode === 'sync_busy') {
+                return back()->with('warning', $failure->getMessage());
+            }
 
-            return back()->with('success', __('netkeep.integrations.sync_completed', $result));
-        } catch (InventorySyncBusy $busy) {
-            $audit->record('integration.inventory_deferred', $source, ['reason' => $busy->getMessage()]);
-
-            return back()->with('warning', __($busy->restoring ? 'netkeep.integrations.sync_restoring' : 'netkeep.integrations.sync_deferred'));
-        } catch (\Throwable) {
-            $source->update(['last_error' => 'inventory_sync_failed']);
-            $audit->record('integration.inventory_failed', $source, ['error_code' => 'inventory_sync_failed']);
-
-            return back()->with('error', __('netkeep.integrations.sync_failed'));
+            return $this->refuse($failure);
         }
+
+        return back()->with('success', __('netkeep.integrations.sync_completed', $result));
     }
 
-    public function updateInventory(Request $request, InventorySource $source, AuditLogger $audit, OutboundUrlGuard $urls): RedirectResponse
+    public function updateInventory(Request $request, InventorySource $source, UpdateSource $action): RedirectResponse
     {
-        $data = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'base_url' => ['required', 'url:http,https', 'max:1000', function (string $attribute, mixed $value, \Closure $fail): void {
-                if (parse_url((string) $value, PHP_URL_USER) || parse_url((string) $value, PHP_URL_PASS)) {
-                    $fail(__('netkeep.integrations.url_credentials'));
-                }
-            }],
-            'token' => ['nullable', 'string', 'max:10000'],
-            'sync_interval' => ['required', 'integer', 'between:300,86400'],
-            'enabled' => ['required', 'boolean'],
-            'filter_site' => ['nullable', 'string', 'max:255'],
-            'filter_tag' => ['nullable', 'string', 'max:255'],
-            'link_duplicates' => ['nullable', 'boolean'],
-        ]);
-        $urls->assertAllowed($data['base_url']);
-        if (blank($data['token'] ?? null)) {
-            unset($data['token']);
-        }
-        $settings = $source->settings ?? [];
-        foreach (['filter_site', 'filter_tag'] as $key) {
-            if (array_key_exists($key, $data)) {
-                $settings[$key] = trim($data[$key] ?? '');
-            }
-            unset($data[$key]);
-        }
-        if (array_key_exists('link_duplicates', $data)) {
-            $settings['link_duplicates'] = (bool) $data['link_duplicates'];
-        }
-        unset($data['link_duplicates']);
-        $data['settings'] = $settings;
-        $source->update($data);
-        $audit->record('integration.inventory_updated', $source, ['type' => $source->type, 'base_url' => $source->base_url]);
+        $action->handle($request, $source);
 
         return back()->with('success', __('netkeep.integrations.inventory_updated'));
     }

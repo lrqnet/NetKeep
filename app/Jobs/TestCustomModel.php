@@ -30,12 +30,16 @@ class TestCustomModel implements ShouldQueue
     public function __construct(
         public int $modelId,
         public int $deviceId,
+        public ?int $expectedVersion = null,
     ) {}
 
     public function handle(CustomModelPublisher $publisher, SandboxOxidizedClient $oxidized): void
     {
         Cache::lock(SandboxLock::KEY, 420)->block(5, function () use ($publisher, $oxidized): void {
             $model = CustomModel::query()->findOrFail($this->modelId);
+            if (isset($this->expectedVersion) && $model->version !== $this->expectedVersion) {
+                throw new \RuntimeException('model_version_changed');
+            }
             $device = Device::query()->findOrFail($this->deviceId);
             if (
                 ! $device->enabled

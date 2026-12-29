@@ -43,37 +43,18 @@
     },
     {
       "name": "Configurations"
+    },
+    {
+      "name": "Catalog"
+    },
+    {
+      "name": "Credentials"
+    },
+    {
+      "name": "Models"
     }
   ],
   "paths": {
-    "/me": {
-      "get": {
-        "operationId": "getMe",
-        "summary": "Current user and token",
-        "tags": [
-          "Account"
-        ],
-        "security": [
-          {
-            "bearerToken": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "401": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "403": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "429": {
-            "$ref": "#/components/responses/Problem"
-          }
-        }
-      }
-    },
     "/approvals": {
       "get": {
         "operationId": "listApprovals",
@@ -164,6 +145,748 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          }
+        ]
+      }
+    },
+    "/collection-runs/{run}": {
+      "get": {
+        "operationId": "showCollectionRun",
+        "summary": "Show collection run",
+        "tags": [
+          "Collections"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "devices:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "devices:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/collection-runs/{run}/events": {
+      "get": {
+        "operationId": "listCollectionRunEvents",
+        "summary": "List collection run events",
+        "tags": [
+          "Collections"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "devices:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "devices:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/collection-runs/{run}/trace-export": {
+      "post": {
+        "operationId": "requestTraceExport",
+        "summary": "Request trace export",
+        "tags": [
+          "Collections"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "devices:approve"
+            ]
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "devices:approve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalReason"
+              }
+            }
+          }
+        },
+        "x-netkeep-approval": true
+      }
+    },
+    "/collection-runs/{run}/trace-export/{approval}": {
+      "get": {
+        "operationId": "downloadTrace",
+        "summary": "Download trace",
+        "tags": [
+          "Collections"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "devices:approve"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "devices:approve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "approval",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expires",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "signature",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/credentials": {
+      "get": {
+        "operationId": "listCredentials",
+        "summary": "List credentials",
+        "tags": [
+          "Credentials"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "credentials:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "credentials:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createCredential",
+        "summary": "Create credential",
+        "tags": [
+          "Credentials"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "credentials:write"
+            ]
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "credentials:write",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/credentials/{credential}": {
+      "get": {
+        "operationId": "showCredential",
+        "summary": "Show credential",
+        "tags": [
+          "Credentials"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "credentials:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "credentials:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateCredential",
+        "summary": "Update credential",
+        "tags": [
+          "Credentials"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "credentials:write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "credentials:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialInput"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCredential",
+        "summary": "Delete credential",
+        "tags": [
+          "Credentials"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "credentials:write"
+            ]
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "credentials:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "credential",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/device-groups": {
+      "get": {
+        "operationId": "listDeviceGroups",
+        "summary": "List device groups",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createDeviceGroup",
+        "summary": "Create device group",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:write"
+            ]
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:write",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceGroupInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/device-groups/{id}": {
+      "get": {
+        "operationId": "showDeviceGroup",
+        "summary": "Show device group",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateDeviceGroup",
+        "summary": "Update device group",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameInput"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteDeviceGroup",
+        "summary": "Delete device group",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:write"
+            ]
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
             }
           }
         ]
@@ -407,147 +1130,6 @@
         ]
       }
     },
-    "/devices/{device}/collections": {
-      "get": {
-        "operationId": "listDeviceCollections",
-        "summary": "List collection runs of a device",
-        "tags": [
-          "Collections"
-        ],
-        "security": [
-          {
-            "bearerToken": [
-              "devices:read"
-            ]
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "401": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "403": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "429": {
-            "$ref": "#/components/responses/Problem"
-          }
-        },
-        "x-netkeep-scope": "devices:read",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Device"
-          },
-          {
-            "$ref": "#/components/parameters/Cursor"
-          },
-          {
-            "$ref": "#/components/parameters/Limit"
-          }
-        ]
-      },
-      "post": {
-        "operationId": "requestCollection",
-        "summary": "Queue a manual collection",
-        "tags": [
-          "Collections"
-        ],
-        "security": [
-          {
-            "bearerToken": [
-              "collections:run"
-            ]
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "Success"
-          },
-          "401": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "403": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "429": {
-            "$ref": "#/components/responses/Problem"
-          }
-        },
-        "x-netkeep-scope": "collections:run",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Device"
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          }
-        ]
-      }
-    },
-    "/devices/{device}/forced-collections": {
-      "post": {
-        "operationId": "requestForcedCollection",
-        "summary": "Request a forced collection (needs approval)",
-        "tags": [
-          "Collections"
-        ],
-        "security": [
-          {
-            "bearerToken": [
-              "collections:run"
-            ]
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "Success"
-          },
-          "401": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "403": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "429": {
-            "$ref": "#/components/responses/Problem"
-          }
-        },
-        "x-netkeep-scope": "collections:run",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/Device"
-          },
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "required": [
-                  "risk_confirmation"
-                ],
-                "properties": {
-                  "risk_confirmation": {
-                    "const": "FORCE"
-                  },
-                  "reason": {
-                    "type": "string",
-                    "maxLength": 500
-                  }
-                }
-              }
-            }
-          }
-        },
-        "x-netkeep-approval": true
-      }
-    },
     "/devices/{device}/approval": {
       "post": {
         "operationId": "requestDeviceApproval",
@@ -636,21 +1218,20 @@
         "x-netkeep-approval": true
       }
     },
-    "/devices/{device}/configuration/versions": {
+    "/devices/{device}/collections": {
       "get": {
-        "operationId": "listConfigurationVersions",
-        "summary": "List configuration versions with review state",
+        "operationId": "listDeviceCollections",
+        "summary": "List collection runs of a device",
         "tags": [
-          "Configurations"
+          "Collections"
         ],
         "security": [
           {
             "bearerToken": [
-              "configurations:read"
+              "devices:read"
             ]
           }
         ],
-        "x-netkeep-scope": "configurations:read",
         "responses": {
           "200": {
             "description": "Success"
@@ -661,29 +1242,57 @@
           "403": {
             "$ref": "#/components/responses/Problem"
           },
-          "404": {
-            "$ref": "#/components/responses/Problem"
-          },
           "429": {
-            "$ref": "#/components/responses/Problem"
-          },
-          "503": {
             "$ref": "#/components/responses/Problem"
           }
         },
+        "x-netkeep-scope": "devices:read",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
           },
           {
-            "name": "limit",
-            "in": "query",
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 200,
-              "default": 50
-            }
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "$ref": "#/components/parameters/Limit"
+          }
+        ]
+      },
+      "post": {
+        "operationId": "requestCollection",
+        "summary": "Queue a manual collection",
+        "tags": [
+          "Collections"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "collections:run"
+            ]
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "collections:run",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ]
       }
@@ -737,6 +1346,61 @@
             }
           }
         ]
+      }
+    },
+    "/devices/{device}/configuration/acknowledgements": {
+      "post": {
+        "operationId": "acknowledgeConfigurationChange",
+        "summary": "Acknowledge a configuration change",
+        "tags": [
+          "Configurations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "configurations:review"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "configurations:review",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcknowledgementInput"
+              }
+            }
+          }
+        }
       }
     },
     "/devices/{device}/configuration/diff": {
@@ -794,6 +1458,58 @@
             "schema": {
               "type": "string",
               "pattern": "^(HEAD|[a-f0-9]{7,40})$"
+            }
+          }
+        ]
+      }
+    },
+    "/devices/{device}/configuration/versions": {
+      "get": {
+        "operationId": "listConfigurationVersions",
+        "summary": "List configuration versions with review state",
+        "tags": [
+          "Configurations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "configurations:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "configurations:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
             }
           }
         ]
@@ -944,23 +1660,22 @@
         ]
       }
     },
-    "/devices/{device}/configuration/acknowledgements": {
+    "/devices/{device}/diagnostics": {
       "post": {
-        "operationId": "acknowledgeConfigurationChange",
-        "summary": "Acknowledge a configuration change",
+        "operationId": "requestDeviceDiagnostics",
+        "summary": "Request device diagnostics",
         "tags": [
-          "Configurations"
+          "Collections"
         ],
         "security": [
           {
             "bearerToken": [
-              "configurations:review"
+              "devices:approve"
             ]
           }
         ],
-        "x-netkeep-scope": "configurations:review",
         "responses": {
-          "200": {
+          "202": {
             "description": "Success"
           },
           "401": {
@@ -969,16 +1684,69 @@
           "403": {
             "$ref": "#/components/responses/Problem"
           },
-          "404": {
+          "422": {
             "$ref": "#/components/responses/Problem"
           },
           "429": {
             "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "devices:approve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "device",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
           },
-          "503": {
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalReason"
+              }
+            }
+          }
+        },
+        "x-netkeep-approval": true
+      }
+    },
+    "/devices/{device}/forced-collections": {
+      "post": {
+        "operationId": "requestForcedCollection",
+        "summary": "Request a forced collection (needs approval)",
+        "tags": [
+          "Collections"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "collections:run"
+            ]
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
             "$ref": "#/components/responses/Problem"
           }
         },
+        "x-netkeep-scope": "collections:run",
         "parameters": [
           {
             "$ref": "#/components/parameters/Device"
@@ -992,11 +1760,924 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AcknowledgementInput"
+                "type": "object",
+                "required": [
+                  "risk_confirmation"
+                ],
+                "properties": {
+                  "risk_confirmation": {
+                    "const": "FORCE"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        },
+        "x-netkeep-approval": true
+      }
+    },
+    "/me": {
+      "get": {
+        "operationId": "getMe",
+        "summary": "Current user and token",
+        "tags": [
+          "Account"
+        ],
+        "security": [
+          {
+            "bearerToken": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/models": {
+      "get": {
+        "operationId": "listCustomModels",
+        "summary": "List custom models",
+        "tags": [
+          "Models"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "models:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "models:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createCustomModel",
+        "summary": "Create custom model",
+        "tags": [
+          "Models"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "models:write"
+            ]
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "models:write",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomModelInput"
               }
             }
           }
         }
+      }
+    },
+    "/models/{model}": {
+      "get": {
+        "operationId": "showCustomModel",
+        "summary": "Show custom model",
+        "tags": [
+          "Models"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "models:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "models:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateCustomModel",
+        "summary": "Update custom model",
+        "tags": [
+          "Models"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "models:write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "models:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomModelInput"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteCustomModel",
+        "summary": "Delete custom model",
+        "tags": [
+          "Models"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "models:write"
+            ]
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "models:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/models/{model}/publish": {
+      "post": {
+        "operationId": "requestModelPublish",
+        "summary": "Request model publish",
+        "tags": [
+          "Models"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "models:write"
+            ]
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "models:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovalReason"
+              }
+            }
+          }
+        },
+        "x-netkeep-approval": true
+      }
+    },
+    "/models/{model}/test": {
+      "post": {
+        "operationId": "requestModelTest",
+        "summary": "Request model test",
+        "tags": [
+          "Models"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "models:write"
+            ]
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "models:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "model",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelTestInput"
+              }
+            }
+          }
+        },
+        "x-netkeep-approval": true
+      }
+    },
+    "/sites": {
+      "get": {
+        "operationId": "listSites",
+        "summary": "List sites",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createSite",
+        "summary": "Create site",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:write"
+            ]
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:write",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SiteInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/sites/{id}": {
+      "get": {
+        "operationId": "showSite",
+        "summary": "Show site",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateSite",
+        "summary": "Update site",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameInput"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteSite",
+        "summary": "Delete site",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:write"
+            ]
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/tags": {
+      "get": {
+        "operationId": "listTags",
+        "summary": "List tags",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:read",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      },
+      "post": {
+        "operationId": "createTag",
+        "summary": "Create tag",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:write"
+            ]
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:write",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TagInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tags/{id}": {
+      "get": {
+        "operationId": "showTag",
+        "summary": "Show tag",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:read"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:read",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      },
+      "patch": {
+        "operationId": "updateTag",
+        "summary": "Update tag",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:write"
+            ]
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RenameInput"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "deleteTag",
+        "summary": "Delete tag",
+        "tags": [
+          "Catalog"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "catalog:write"
+            ]
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "x-netkeep-scope": "catalog:write",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     }
   },
@@ -1233,6 +2914,124 @@
             "maxLength": 80
           }
         }
+      },
+      "SiteInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "location": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "DeviceGroupInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "remove_secrets": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TagInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "color": {
+            "type": "string"
+          }
+        }
+      },
+      "RenameInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "CredentialInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "enable_secret": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "private_key": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "private_key_passphrase": {
+            "type": "string",
+            "writeOnly": true
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      },
+      "CustomModelInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "slug": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "guided"
+            ]
+          },
+          "base_model": {
+            "type": "string"
+          },
+          "definition": {
+            "type": "object"
+          },
+          "ruby_source": {
+            "type": "string",
+            "writeOnly": true
+          }
+        }
+      },
+      "ModelTestInput": {
+        "type": "object",
+        "properties": {
+          "device_id": {
+            "type": "integer"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "device_id"
+        ]
       }
     }
   }

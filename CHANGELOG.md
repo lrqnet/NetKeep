@@ -5,6 +5,11 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 
 ## [Não publicado]
 
+### API
+
+- A API permite gerenciar sites, grupos, etiquetas, perfis de credenciais e modelos guiados, além de consultar coletas e eventos. Segredos dos perfis são somente de escrita.
+- Publicação e teste de modelos, diagnóstico e exportação de trace exigem aprovação no painel. A exportação gera um link de uso único válido por 15 minutos para o token solicitante.
+
 ### Segurança
 
 - Sistema permite cadastrar até oito IPs para acesso à API por HTTPS e baixar a raiz da CA interna. A exceção para API e MCP por HTTP exige redes de origem autorizadas e registra o uso em auditoria. OAuth exige HTTPS.

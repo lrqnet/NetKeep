@@ -255,6 +255,29 @@ máximo um uso por IP a cada hora. HTTP expõe tokens e dados a leitura e
 alteração. Restrinja o uso a uma rede isolada e desative a exceção assim que
 possível. OAuth e seus metadados sempre exigem HTTPS.
 
+## Inventário e coletas pela API
+
+Consulte os campos e escopos no [contrato OpenAPI](api/openapi.json). Sob
+`/api/v1`, use `/sites`, `/device-groups` e `/tags` para o catálogo. O
+`PATCH` altera o nome. Excluir um site desvincula os equipamentos e preserva
+seu histórico. Em `/credentials`, envie segredos somente na criação ou troca.
+A leitura indica a presença de cada segredo pelos campos `has_*`. Um perfil
+em uso precisa ser desvinculado antes da exclusão.
+
+Em `/models`, edite rascunhos guiados. A edição de Ruby bruto continua no
+painel com reconfirmação de senha. As solicitações `publish` e `test` ficam
+vinculadas à versão pedida. Se a versão mudar, consulte o novo conteúdo antes
+de solicitar outra aprovação. O teste exige o identificador de um equipamento
+aprovado, habilitado e associado ao modelo.
+
+Use `devices:read` para consultar `/collection-runs/{run}` pelo UUID e percorrer
+`/events` com `cursor`. Diagnósticos e exportações exigem `devices:approve` e
+aprovação no painel. Com `approvals:read`, consulte a URL de acompanhamento
+retornada em `Location`. Após a aprovação do `trace-export`, faça um GET no
+caminho assinado de `result.download_url` no mesmo servidor, usando o token
+original. O link vale por 15 minutos e só pode ser usado uma vez. Proteja o
+arquivo baixado, pois o trace bruto pode conter dados sensíveis.
+
 ## Recursos perigosos
 
 **Sistema > Recursos perigosos** concentra as exceções ao modo seguro:

@@ -19,6 +19,7 @@ createInertiaApp({
                 name === 'restore' ||
                 name === 'tls-activation':
                 return null;
+            case name === 'oauth/authorize':
             case name.startsWith('auth/'):
                 return AuthLayout;
             case name.startsWith('settings/'):

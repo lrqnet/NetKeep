@@ -165,6 +165,7 @@ class AppServiceProvider extends ServiceProvider
                     'redirectUri' => $request->query('redirect_uri') ?? ($client->redirect_uris[0] ?? null),
                 ],
                 'scopes' => array_map(static fn (Scope $scope): string => $scope->id, $scopes),
+                'csrfToken' => csrf_token(),
                 'authToken' => $parameters['authToken'],
                 'state' => $request->query('state'),
             ])->toResponse($request);

@@ -296,3 +296,13 @@ Somente o proprietário pode alterar essas opções. Habilitar exige confirmaç�
 de senha recente, texto exato e auditoria. Telnet ainda precisa ser autorizado
 por equipamento. O estado inseguro deve permanecer visível enquanto a exceção
 estiver ativa.
+
+## Clientes MCP e OAuth
+
+O proprietário e os administradores acessam **Clientes MCP** pelo menu ao lado de **Aprovações** ou pela página de tokens de API. Copie a URL do MCP para o aplicativo. Se ele solicitar a descoberta do servidor OAuth, copie também a URL dos metadados.
+
+Para cadastrar um cliente manualmente, informe o nome e até cinco URIs de redirecionamento, uma por linha. Use HTTPS. HTTP só é aceito em endereços de loopback. Confirme a senha quando solicitado. O cadastro pelo painel já fica aprovado. Copie o identificador exibido abaixo do nome para configurar o aplicativo.
+
+Se ativar o autocadastro, cada novo cliente fica bloqueado até a aprovação. Confira o nome e todas as URIs antes de aprovar. A aprovação permite solicitar acesso. Cada pessoa ainda precisa entrar no NetKeep, conferir a conta, o domínio de retorno e as permissões e escolher **Autorizar** ou **Cancelar**. O cliente deve usar o fluxo de código de autorização com PKCE S256. Ações sensíveis exigem aprovação no painel e ações críticas nunca ficam disponíveis.
+
+A tabela mostra os tokens ativos e a última emissão entre eles. **Revogar** encerra todas as sessões daquele cliente para todas as pessoas. Depois de aprová-lo novamente, cada pessoa precisa autorizar uma nova sessão.

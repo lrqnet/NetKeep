@@ -250,6 +250,7 @@ Follow the dedicated guides for
 [upgrades](docs/UPGRADE.md),
 [restoration](docs/RESTORE.md),
 [administration](docs/ADMINISTRATION.md),
+[the REST API](docs/API.md),
 [MCP clients](docs/MCP.md), and
 [architecture](docs/ARCHITECTURE.md).
 

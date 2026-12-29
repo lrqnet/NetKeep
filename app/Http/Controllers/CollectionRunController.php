@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Inventory\ReadRunEvents;
 use App\Enums\CollectionRunStatus;
 use App\Enums\CollectionTrigger;
 use App\Models\CollectionRun;
@@ -50,12 +51,10 @@ class CollectionRunController extends Controller
         ])->header('Cache-Control', 'no-store, private');
     }
 
-    public function events(CollectionRun $run, Request $request, CollectionRunSerializer $serializer): JsonResponse
+    public function events(ReadRunEvents $reader, CollectionRun $run, Request $request, CollectionRunSerializer $serializer): JsonResponse
     {
         $data = $request->validate(['after' => ['nullable', 'integer', 'min:0']]);
-        $events = $run->events()
-            ->when(isset($data['after']), fn ($query) => $query->where('id', '>', (int) $data['after']))
-            ->orderBy('id')
+        $events = $reader->query($run, (int) ($data['after'] ?? 0))
             ->limit(201)
             ->get();
         $hasMore = $events->count() > 200;

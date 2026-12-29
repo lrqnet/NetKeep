@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Inventory\DownloadTrace;
 use App\Models\CollectionRun;
 use App\Services\AuditLogger;
 use App\Services\CollectionTraceCrypto;
@@ -41,24 +42,8 @@ class CollectionTraceController extends Controller
         return $response;
     }
 
-    public function download(
-        CollectionRun $run,
-        CollectionTraceCrypto $crypto,
-        AuditLogger $audit,
-    ): HttpResponse {
-        $artifact = $run->artifacts()->where('type', 'raw_trace')->firstOrFail();
-        $trace = $crypto->decrypt($artifact);
-        $audit->record('collection.trace_downloaded', $run, [
-            'collection_run_uuid' => $run->uuid,
-            'artifact_uuid' => $artifact->uuid,
-        ]);
-
-        return response($trace, 200, [
-            'Content-Type' => 'text/plain; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="netkeep-diagnostic-'.$run->uuid.'.txt"',
-            'Cache-Control' => 'no-store, private',
-            'Pragma' => 'no-cache',
-            'X-Content-Type-Options' => 'nosniff',
-        ]);
+    public function download(CollectionRun $run, DownloadTrace $action): HttpResponse
+    {
+        return $action->handle($run);
     }
 }

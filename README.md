@@ -13,6 +13,13 @@
   <a href="https://github.com/ytti/oxidized"><img src="https://img.shields.io/badge/Oxidized-1.0.0-475569" alt="Oxidized 1.0.0"></a>
 </p>
 
+<p align="center">
+  <a href="https://netkeep.dev">Website</a> ·
+  <a href="https://demo.netkeep.dev">Live demo</a> ·
+  <a href="https://netkeep.dev/install/">Installation</a> ·
+  <a href="https://github.com/lrqnet/NetKeep/releases">Releases</a>
+</p>
+
 This branch targets **v1.2.0**. Check the [published releases](https://github.com/lrqnet/NetKeep/releases)
 for the version and security fixes available to install. The [changelog](CHANGELOG.md)
 lists changes by version. From **v1.1.0**, the owner can update to v1.2.0 in the panel.
@@ -267,7 +274,7 @@ should also read the [image publishing guide](docs/RELEASE.md).
 | Need                                                                                | Channel                                                                                       |
 | ----------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | Community questions, reproducible bugs, and feature requests without sensitive data | [GitHub Issues](https://github.com/lrqnet/NetKeep/issues)                                     |
-| Commercial implementation, migration, or operational support                        | [support-netkeep@lrq.lat](mailto:support-netkeep@lrq.lat)                                     |
+| Commercial implementation, migration, or operational support                        | [support@netkeep.dev](mailto:support@netkeep.dev)                                             |
 | Security vulnerabilities                                                            | [Private GitHub Security Advisory](https://github.com/lrqnet/NetKeep/security/advisories/new) |
 
 Community support is provided on a best-effort basis and has no SLA. Commercial
@@ -289,4 +296,4 @@ remains licensed under Apache-2.0; its notices are preserved in
 
 Created and maintained by
 [Lucas Quaresma](https://github.com/lrqnet)
-([keep@lrq.lat](mailto:keep@lrq.lat)).
+([keep@netkeep.dev](mailto:keep@netkeep.dev)).

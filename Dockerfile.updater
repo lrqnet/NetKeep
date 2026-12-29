@@ -24,7 +24,8 @@ COPY --from=build /docker-compose /usr/local/libexec/docker/cli-plugins/docker-c
 COPY docker/updater/trusted_root.json /usr/local/share/netkeep/trusted_root.json
 RUN echo '6494e21ea73fa7ee769f85f57d5a3e6a08725eae1e38c755fc3517c9e6bc0b66  /usr/local/share/netkeep/trusted_root.json' | sha256sum -c -
 LABEL org.opencontainers.image.title="NetKeep Updater" \
-    org.opencontainers.image.authors="Lucas Quaresma <keep@lrq.lat>" \
+    org.opencontainers.image.authors="Lucas Quaresma <keep@netkeep.dev>" \
+    org.opencontainers.image.url="https://netkeep.dev" \
     org.opencontainers.image.source="https://github.com/lrqnet/NetKeep" \
     org.opencontainers.image.licenses="AGPL-3.0-only"
 ENTRYPOINT ["/usr/local/bin/netkeep-updater"]

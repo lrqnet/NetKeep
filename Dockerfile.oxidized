@@ -38,7 +38,8 @@ COPY --from=tools-build /netkeep-oxidized-reporter /usr/local/bin/netkeep-oxidiz
 COPY --from=tools-build /netkeep-sandbox-controller /usr/local/bin/netkeep-sandbox-controller
 
 LABEL org.opencontainers.image.title="NetKeep Oxidized" \
-    org.opencontainers.image.authors="Lucas Quaresma <keep@lrq.lat>" \
+    org.opencontainers.image.authors="Lucas Quaresma <keep@netkeep.dev>" \
+    org.opencontainers.image.url="https://netkeep.dev" \
     org.opencontainers.image.source="https://github.com/lrqnet/NetKeep" \
     org.opencontainers.image.licenses="AGPL-3.0-only"
 

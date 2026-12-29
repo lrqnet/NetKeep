@@ -12,10 +12,16 @@
     "authors": [
         {
             "name": "Lucas Quaresma",
-            "email": "keep@lrq.lat",
+            "email": "keep@netkeep.dev",
             "role": "Author and maintainer"
         }
     ],
+    "homepage": "https://netkeep.dev",
+    "support": {
+        "email": "support@netkeep.dev",
+        "issues": "https://github.com/lrqnet/NetKeep/issues",
+        "source": "https://github.com/lrqnet/NetKeep"
+    },
     "license": "AGPL-3.0-only",
     "require": {
         "php": "~8.4.28 || ~8.5.13",

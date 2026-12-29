@@ -16,6 +16,11 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 - Os campos de arquivo mostram o botão e o nome do arquivo no idioma da interface.
 - Em telas menores, a lista de equipamentos tem um atalho para o formulário de novo equipamento.
 
+### Documentação
+
+- O README aponta para o site oficial [netkeep.dev](https://netkeep.dev) e para a demonstração [demo.netkeep.dev](https://demo.netkeep.dev).
+- Os contatos passam a ser `keep@netkeep.dev` e, para suporte comercial, `support@netkeep.dev`, também nos metadados dos pacotes e das imagens Docker, que ganham o rótulo `org.opencontainers.image.url`.
+
 ### Correções
 
 - A página inicial lista o francês entre os idiomas disponíveis.

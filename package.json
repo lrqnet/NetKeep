@@ -1,9 +1,10 @@
 {
     "$schema": "https://www.schemastore.org/package.json",
     "private": true,
+    "homepage": "https://netkeep.dev",
     "author": {
         "name": "Lucas Quaresma",
-        "email": "keep@lrq.lat"
+        "email": "keep@netkeep.dev"
     },
     "type": "module",
     "scripts": {

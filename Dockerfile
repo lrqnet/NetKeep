@@ -80,7 +80,8 @@ RUN groupadd --gid 20000 netkeep \
 FROM php-runtime AS runtime-base
 ARG NETKEEP_VERSION=dev
 LABEL org.opencontainers.image.title="NetKeep" \
-    org.opencontainers.image.authors="Lucas Quaresma <keep@lrq.lat>" \
+    org.opencontainers.image.authors="Lucas Quaresma <keep@netkeep.dev>" \
+    org.opencontainers.image.url="https://netkeep.dev" \
     org.opencontainers.image.source="https://github.com/lrqnet/NetKeep" \
     org.opencontainers.image.licenses="AGPL-3.0-only"
 ENV APP_ENV=production \

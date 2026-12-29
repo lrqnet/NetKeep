@@ -111,6 +111,28 @@ exige habilitar um recurso perigoso pelo proprietário e cria uma sessão
 separada de cinco minutos. Não exponha diretamente o contêiner `app` atrás de
 outro proxy sem preservar as restrições de host e de `/internal`.
 
+## HTTPS para clientes da API
+
+Prefira o domínio canônico, por exemplo `https://netkeep.example.test/api/v1`.
+O cliente valida o certificado do domínio normalmente. Para acesso direto, em
+**Sistema > Endereços IP da API**, salve até oito endereços IPv4 ou IPv6 que
+já apontem para o servidor. O Caddy emite certificados pela CA interna.
+Baixe o certificado raiz pelo painel em uma conexão confiável e confira sua
+impressão digital com o administrador antes de instalá-lo.
+
+No Debian ou Ubuntu, para confiar na CA em todo o cliente, execute
+`sudo install -m 0644 netkeep-root-ca.crt /usr/local/share/ca-certificates/netkeep.crt`
+e `sudo update-ca-certificates`. Para limitar a confiança ao comando, use
+`curl --cacert netkeep-root-ca.crt https://192.0.2.10/api/v1`. Em IPv6, use
+`curl --cacert netkeep-root-ca.crt 'https://[2001:db8::10]/api/v1'`.
+A validação TLS independe da existência da rota ou da autenticação.
+
+Clientes sem SNI atrás de NAT podem receber o certificado do IP canônico ou,
+quando a URL canônica usa domínio, do primeiro IP cadastrado. Se o nome não
+conferir, use o domínio canônico. Nunca desative a verificação TLS.
+Mantenha o HTTP por IP desligado. Mesmo com restrição por CIDR, terceiros
+na rede podem ler tokens e alterar requisições e respostas.
+
 ## Verificações
 
 ```bash

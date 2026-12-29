@@ -5,6 +5,10 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 
 ## [Não publicado]
 
+### Segurança
+
+- Sistema permite cadastrar até oito IPs para acesso à API por HTTPS e baixar a raiz da CA interna. A exceção para API e MCP por HTTP exige redes de origem autorizadas e registra o uso em auditoria. OAuth exige HTTPS.
+
 ### Interface
 
 - O menu lateral passa a ter os grupos Operação, Inventário, Administração e Conta.

@@ -200,6 +200,30 @@ resultado de sucesso, falha ou recuperação necessária permanece visível até
 proprietário usar **Dispensar status**. Reautenticação, criação e reconhecimento
 são auditados sem senha ou dados do manifesto.
 
+## Acesso à API por domínio e IP
+
+Use HTTPS no domínio canônico com o certificado habitual. Proprietário e
+administrador podem confirmar a senha e salvar até oito endereços em
+**Sistema > Endereços IP da API**. Separe os IPs por vírgulas, sem portas,
+colchetes ou nomes DNS. A alteração gera `system.api_addresses.updated`.
+Os IPs adicionais servem somente `/api/*`, `/mcp`, `/mcp/*`, `/oauth/*` e
+`/.well-known/*`. O IP canônico continua atendendo o painel.
+
+Baixe a raiz da CA interna em **Sistema** por uma conexão confiável. Confira
+a impressão digital e importe o certificado nas autoridades confiáveis do
+cliente conforme o [guia de instalação](INSTALL.md#https-para-clientes-da-api).
+Para uma chamada isolada, use
+`curl --cacert netkeep-root-ca.crt https://192.0.2.10/api/v1`.
+
+A exceção `http_ip_api` fica desativada por padrão. Somente o proprietário
+pode habilitá-la para API e MCP em IPs cadastrados ou no IP canônico.
+Informe de 1 a 16 redes de origem, por exemplo `198.51.100.0/24, 2001:db8:1::/64`.
+O servidor considera o IP da conexão. Se houver NAT ou proxy, vários clientes
+podem compartilhar esse IP. O evento `security.http_ip_api.used` registra no
+máximo um uso por IP a cada hora. HTTP expõe tokens e dados a leitura e
+alteração. Restrinja o uso a uma rede isolada e desative a exceção assim que
+possível. OAuth e seus metadados sempre exigem HTTPS.
+
 ## Recursos perigosos
 
 **Sistema > Recursos perigosos** concentra as exceções ao modo seguro:
@@ -208,6 +232,7 @@ são auditados sem senha ou dados do manifesto.
 - modelos Ruby arbitrários;
 - drivers não revisados;
 - login HTTP por IP;
+- API e MCP por IP via HTTP com restrição de origem;
 - atualização automática integrada com janela, snapshot obrigatório e socket
   Docker isolado no updater.
 

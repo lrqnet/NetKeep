@@ -20,6 +20,7 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 
 ### Interface
 
+- Em **Clientes MCP**, o proprietário e os administradores gerenciam cadastros e revogam sessões. Na autorização OAuth, cada pessoa confere o aplicativo, o destino e as permissões solicitadas.
 - Em **Preferências**, cada usuário pode criar e revogar tokens de API com escopos, validade e redes de origem. O proprietário também pode revogar tokens de outros usuários.
 - **Aprovações** mostra aos administradores e ao proprietário as solicitações da API e do MCP, o total pendente no menu lateral e as decisões recentes.
 

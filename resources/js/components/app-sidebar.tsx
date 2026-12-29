@@ -1,5 +1,6 @@
 import { Link, usePage } from '@inertiajs/react';
 import {
+    Plug,
     BellRing,
     BookOpen,
     Boxes,
@@ -57,6 +58,11 @@ export function AppSidebar() {
                               href: '/approvals',
                               icon: ClipboardCheck,
                               count: netkeep.pendingApprovals,
+                          },
+                          {
+                              title: t('oauth.clients'),
+                              href: '/mcp-clients',
+                              icon: Plug,
                           },
                           {
                               title: t('nav.audit'),

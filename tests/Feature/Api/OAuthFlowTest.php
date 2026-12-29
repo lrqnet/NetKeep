@@ -10,6 +10,7 @@ use App\Support\OAuth\OAuthRegistration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\ClientRepository;
 
 class OAuthFlowTest extends ApiTestCase
@@ -23,7 +24,6 @@ class OAuthFlowTest extends ApiTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->withoutVite();
         $key = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
         $this->assertNotFalse($key);
         openssl_pkey_export($key, $private);
@@ -31,6 +31,43 @@ class OAuthFlowTest extends ApiTestCase
         $this->assertIsArray($details);
         config(['passport.private_key' => $private, 'passport.public_key' => $details['key']]);
         $this->verifier = Str::random(64);
+    }
+
+    public function test_administrator_can_review_clients_and_consent_to_requested_scopes(): void
+    {
+        $client = $this->approvedClient();
+        $this->actingAs(User::factory()->create(['role' => UserRole::Administrator]));
+        $this->get(self::HOST.'/mcp-clients')->assertInertia(fn (Assert $page) => $page
+            ->component('oauth/clients')
+            ->where('dynamicRegistration', false)
+            ->where('endpoints.mcp', self::HOST.'/mcp')
+            ->where('endpoints.metadata', self::HOST.'/.well-known/oauth-authorization-server')
+            ->has('clients', 1)
+            ->where('clients.0.id', $client->id)
+            ->where('clients.0.name', 'Agent')
+            ->where('clients.0.redirectUris', [self::REDIRECT])
+            ->where('clients.0.status', 'approved')
+            ->where('clients.0.registration', 'panel')
+            ->where('clients.0.activeTokens', 0)
+            ->where('clients.0.lastIssuedAt', null));
+
+        $this->get(self::HOST.'/oauth/authorize?'.$this->authorizeQuery($client))->assertInertia(fn (Assert $page) => $page
+            ->component('oauth/authorize')
+            ->where('client.id', $client->id)
+            ->where('client.name', 'Agent')
+            ->where('client.redirectUri', self::REDIRECT)
+            ->where('scopes', ['mcp:use', 'devices:read'])
+            ->where('state', 'state-123')
+            ->where('authToken', session('authToken'))
+            ->where('csrfToken', csrf_token()));
+    }
+
+    public function test_operators_and_viewers_cannot_manage_clients(): void
+    {
+        foreach ([UserRole::Operator, UserRole::Viewer] as $role) {
+            $this->actingAs(User::factory()->create(['role' => $role]))
+                ->get(self::HOST.'/mcp-clients')->assertForbidden();
+        }
     }
 
     private function enableRegistration(bool $enabled = true): void

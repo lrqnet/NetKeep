@@ -1,4 +1,4 @@
-import { Form, Head, router, useForm, usePage } from '@inertiajs/react';
+import { Link, Form, Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
@@ -237,6 +237,14 @@ export default function ApiTokens({
                 >
                     {t('api.docs')}
                 </a>
+                {['owner', 'administrator'].includes(auth.user.role) && (
+                    <Link
+                        href="/mcp-clients"
+                        className="ms-4 text-sm underline"
+                    >
+                        {t('oauth.clients')}
+                    </Link>
+                )}
                 {secret && (
                     <Dialog
                         open

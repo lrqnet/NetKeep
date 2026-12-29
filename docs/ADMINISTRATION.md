@@ -200,6 +200,37 @@ resultado de sucesso, falha ou recuperação necessária permanece visível até
 proprietário usar **Dispensar status**. Reautenticação, criação e reconhecimento
 são auditados sem senha ou dados do manifesto.
 
+## Tokens de API e aprovações
+
+Em **Preferências → Tokens de API**, informe um nome que identifique o cliente
+e selecione os escopos necessários. **Selecionar apenas leitura** substitui a
+seleção pelos escopos de leitura disponíveis para seu perfil. A validade padrão
+é de 90 dias, com limite de 1 a 365 dias. Para restringir a origem, informe
+até 16 redes em CIDR, uma por linha, como `192.0.2.0/24`. Sem essa restrição,
+o token aceita qualquer origem permitida pela instalação.
+
+Clique em **Criar token** e confirme a senha se solicitado. Se voltar ao
+formulário após a confirmação, envie a solicitação novamente. Copie o token
+completo para o cofre de segredos do cliente. O painel só exibe o valor uma
+vez. Use-o no cabeçalho `Authorization: Bearer <token>` por HTTPS.
+
+Cada usuário pode manter até 25 tokens. Confira o último uso e o IP antes de
+revogar um token. A revogação interrompe o acesso imediatamente. Se perder o
+valor, revogue o token e crie outro. O proprietário também pode consultar e
+revogar tokens de outros usuários, sem ver os segredos.
+
+Em **Operação → Aprovações**, o proprietário e os administradores podem
+analisar ações sensíveis solicitadas pela API ou pelo MCP, como aprovar um
+equipamento, revogar sua aprovação ou forçar uma coleta. O contador inclui
+apenas solicitações pendentes dentro do prazo de 60 minutos.
+
+Confira o equipamento, o motivo, o solicitante, o cliente e o IP de origem.
+Use **Rejeitar** para recusar a ação ou **Aprovar** para autorizar a execução.
+A aprovação exige confirmação recente da senha. Se o painel pedir a senha,
+volte à solicitação e confira se ainda está pendente antes de aprovar.
+O NetKeep revalida as permissões e o estado do equipamento antes da execução.
+Consulte **Decisões recentes** para verificar o resultado ou a mensagem de falha.
+
 ## Acesso à API por domínio e IP
 
 Use HTTPS no domínio canônico com o certificado habitual. Proprietário e

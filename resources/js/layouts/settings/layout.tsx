@@ -20,6 +20,11 @@ const sidebarNavItems: NavItem[] = [
         icon: null,
     },
     {
+        title: 'api.tokens',
+        href: '/settings/api-tokens',
+        icon: null,
+    },
+    {
         title: 'settings.appearance',
         href: '/settings/appearance',
         icon: null,
@@ -69,7 +74,7 @@ export default function SettingsLayout({ children }: PropsWithChildren) {
 
                 <Separator className="mb-6 lg:hidden" />
 
-                <div className="flex-1 md:max-w-2xl">
+                <div className="min-w-0 flex-1 md:max-w-2xl">
                     <section className="max-w-xl space-y-12">
                         {children}
                     </section>

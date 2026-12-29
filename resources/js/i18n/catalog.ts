@@ -1,3 +1,4 @@
+import { apiMessages } from './catalogs/api';
 import { authMessages } from './catalogs/auth';
 import { administrationMessages } from './catalogs/administration';
 import { commonMessages } from './catalogs/common';
@@ -16,6 +17,7 @@ import { navigationMessages } from './catalogs/navigation';
 import { settingsMessages } from './catalogs/settings';
 
 export const catalog = {
+    ...apiMessages,
     ...commonMessages,
     ...configurationReviewMessages,
     ...administrationMessages,

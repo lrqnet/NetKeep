@@ -11,6 +11,9 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 
 ### Interface
 
+- Em **Preferências**, cada usuário pode criar e revogar tokens de API com escopos, validade e redes de origem. O proprietário também pode revogar tokens de outros usuários.
+- **Aprovações** mostra aos administradores e ao proprietário as solicitações da API e do MCP, o total pendente no menu lateral e as decisões recentes.
+
 - O menu lateral passa a ter os grupos Operação, Inventário, Administração e Conta.
 - O tema escuro usa o mesmo azul-marinho da barra lateral em todas as telas, incluindo os blocos de código.
 - Login, configuração inicial, ativação do TLS e restauração mostram o logotipo verde do NetKeep. No celular, a barra superior também mostra a marca.

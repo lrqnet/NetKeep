@@ -236,6 +236,54 @@ class OAuthFlowTest extends ApiTestCase
         $this->actingAs($operator)->get(self::HOST.'/mcp-clients')->assertForbidden();
     }
 
+    public function test_oauth_tokens_reach_mcp_with_the_granted_scopes_and_are_audited_with_the_client(): void
+    {
+        $client = $this->approvedClient();
+        $user = User::factory()->create(['role' => UserRole::Operator]);
+        $tokens = $this->issueTokens($user, $client);
+        $rpc = ['jsonrpc' => '2.0', 'id' => 1];
+
+        $this->app['auth']->forgetGuards();
+        $list = $this->withToken($tokens['access_token'])
+            ->postJson(self::HOST.'/mcp', $rpc + ['method' => 'tools/list'])
+            ->assertOk();
+        $names = array_column($list->json('result.tools'), 'name');
+        $this->assertContains('list_devices', $names);
+        $this->assertNotContains('create_device', $names);
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($tokens['access_token'])
+            ->postJson(self::HOST.'/mcp', $rpc + ['method' => 'tools/call', 'params' => ['name' => 'get_configuration', 'arguments' => ['device' => 1]]])
+            ->assertJsonPath('error.code', -32602);
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($tokens['access_token'])
+            ->postJson(self::HOST.'/mcp', $rpc + ['method' => 'tools/call', 'params' => ['name' => 'list_devices']])
+            ->assertOk()
+            ->assertJsonPath('result.isError', false);
+    }
+
+    public function test_oauth_tokens_without_the_mcp_scope_cannot_use_mcp(): void
+    {
+        $client = $this->approvedClient();
+        $user = User::factory()->create(['role' => UserRole::Operator]);
+        $this->actingAs($user)->get(self::HOST.'/oauth/authorize?'.$this->authorizeQuery($client, ['scope' => 'devices:read']))->assertOk();
+        $approval = $this->actingAs($user)->post(self::HOST.'/oauth/authorize', [
+            'state' => 'state-123', 'client_id' => $client->id, 'auth_token' => session('authToken'),
+        ]);
+        parse_str((string) parse_url((string) $approval->headers->get('Location'), PHP_URL_QUERY), $query);
+        $access = $this->token([
+            'grant_type' => 'authorization_code', 'client_id' => $client->id, 'redirect_uri' => self::REDIRECT,
+            'code_verifier' => $this->verifier, 'code' => $query['code'] ?? '',
+        ])->json('access_token');
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken((string) $access)
+            ->postJson(self::HOST.'/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
+            ->assertForbidden()
+            ->assertJsonPath('required_scope', 'mcp:use');
+    }
+
     public function test_oauth_is_never_served_over_plain_http(): void
     {
         $this->postJson('http://netkeep.example.test/oauth/token', ['grant_type' => 'refresh_token'])->assertForbidden();

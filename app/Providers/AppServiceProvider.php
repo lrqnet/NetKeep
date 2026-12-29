@@ -209,7 +209,13 @@ class AppServiceProvider extends ServiceProvider
     private function apiRateKey(Request $request): string
     {
         $token = $request->user()?->currentAccessToken();
+        $client = $request->attributes->get('netkeep.oauth_client_id');
+        $key = match (true) {
+            $token instanceof ApiToken => 'token|'.$token->getKey(),
+            is_string($client) => 'oauth|'.$client.'|'.$request->user()?->getAuthIdentifier(),
+            default => 'ip|'.$request->ip(),
+        };
 
-        return hash('sha256', $token instanceof ApiToken ? 'token|'.$token->getKey() : 'ip|'.$request->ip());
+        return hash('sha256', $key);
     }
 }

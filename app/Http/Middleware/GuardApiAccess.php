@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\ApiToken;
 use App\Services\AuditLogger;
 use App\Services\CanonicalUrlService;
 use App\Support\Api\Problem;
@@ -46,6 +47,11 @@ class GuardApiAccess
                 return $this->problem(403);
             }
             if (! $primary && ! $listed) {
+                return $this->problem(403);
+            }
+            $bearer = $request->bearerToken();
+            if ($request->is('mcp', 'mcp/*') && $bearer !== null
+                && (! preg_match('/^\d+\|nk_/', $bearer) || ! ApiToken::findToken($bearer))) {
                 return $this->problem(403);
             }
             if (Cache::add('http-ip-api:'.$client, true, 3600)) {

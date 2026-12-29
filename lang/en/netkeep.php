@@ -80,6 +80,7 @@ return [
         'automatic_updates_disabled' => 'Automatic updates require explicit risk acceptance.',
     ],
     'integrations' => [
+        'token_required_on_origin_change' => 'Enter a new token when changing the URL scheme, host or port.',
         'url_credentials' => 'The URL cannot contain credentials.',
         'inventory_created' => 'Inventory source created.',
         'inventory_updated' => 'Inventory source updated.',

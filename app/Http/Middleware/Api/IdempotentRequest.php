@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Laravel\Passport\AccessToken;
 use Symfony\Component\HttpFoundation\Response;
 
 class IdempotentRequest
@@ -27,7 +28,7 @@ class IdempotentRequest
 
         $scope = $this->scope($request);
         $keyHash = hash('sha256', $key);
-        $requestHash = hash('sha256', $request->method().'|'.$request->path().'|'.$request->getContent());
+        $requestHash = hash('sha256', $request->method().'|'.$request->getRequestUri().'|'.$request->getContent());
         $lock = Cache::lock('api-idempotency|'.$scope.'|'.$keyHash, 120);
         if (! $lock->get()) {
             return Problem::response(409, 'idempotency_in_progress', __('netkeep.api.idempotency_in_progress'));
@@ -68,7 +69,12 @@ class IdempotentRequest
 
     private function scope(Request $request): string
     {
+        /** @var object|null $token */
         $token = $request->user()?->currentAccessToken();
+
+        if ($token instanceof AccessToken) {
+            return hash('sha256', 'oauth:'.$request->attributes->get('netkeep.oauth_client_id').':'.$token->oauth_access_token_id);
+        }
 
         return $token instanceof Model
             ? 'token:'.$token->getMorphClass().':'.$token->getKey()

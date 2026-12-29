@@ -17,6 +17,9 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 
 ### Segurança
 
+- A troca de protocolo, host ou porta de uma fonte de inventário exige um novo token na API e no painel.
+- O MCP ignora cookies do Passport e aceita por HTTP apenas tokens pessoais válidos nas redes autorizadas.
+- A API confere escopos, função e limites de requisições antes de repetir uma resposta. A chave de idempotência fica vinculada ao token e, no OAuth, também ao cliente. Alterar a consulta da URL exige outra chave.
 - Sistema permite cadastrar até oito IPs para acesso à API por HTTPS e baixar a raiz da CA interna. A exceção para API e MCP por HTTP exige redes de origem autorizadas e registra o uso em auditoria. OAuth exige HTTPS.
 
 ### Interface

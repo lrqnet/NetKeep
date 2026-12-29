@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\ClientRepository;
+use Laravel\Passport\TransientToken;
 
 class OAuthFlowTest extends ApiTestCase
 {
@@ -271,6 +272,15 @@ class OAuthFlowTest extends ApiTestCase
 
         $operator = User::factory()->create(['role' => UserRole::Operator]);
         $this->actingAs($operator)->get(self::HOST.'/mcp-clients')->assertForbidden();
+    }
+
+    public function test_mcp_guard_requires_a_passport_access_token(): void
+    {
+        foreach ([new TransientToken, null] as $token) {
+            $this->actingAs(User::factory()->create()->withAccessToken($token), 'mcp')
+                ->postJson(self::HOST.'/mcp', ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'tools/list'])
+                ->assertUnauthorized()->assertHeader('Content-Type', 'application/problem+json');
+        }
     }
 
     public function test_oauth_tokens_reach_mcp_with_the_granted_scopes_and_are_audited_with_the_client(): void

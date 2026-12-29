@@ -56,6 +56,11 @@ class ApiIpAccessTest extends TestCase
         foreach (['api/v1/ping', 'mcp'] as $path) {
             $this->get("http://{$host}/{$path}")->assertOk()->assertSee('pong');
         }
+        $personal = User::factory()->create()->createToken('test', ['devices:read'], now()->addDay())->plainTextToken;
+        $this->get("http://{$host}/mcp", ['Authorization' => 'Bearer '.$personal])->assertOk();
+        foreach (['oauth.jwt.signature', $personal.'invalid'] as $bearer) {
+            $this->get("http://{$host}/mcp", ['Authorization' => 'Bearer '.$bearer])->assertForbidden()->assertHeader('Content-Type', 'application/problem+json');
+        }
         foreach (['oauth/token', '.well-known/oauth-authorization-server', '.well-known/oauth-protected-resource/mcp'] as $path) {
             $this->get("http://{$host}/{$path}")->assertForbidden()->assertHeader('Content-Type', 'application/problem+json');
         }

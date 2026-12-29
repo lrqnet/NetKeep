@@ -6,6 +6,7 @@ use App\Models\InventorySource;
 use App\Services\AuditLogger;
 use App\Services\OutboundUrlGuard;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 
 class UpdateSource
 {
@@ -29,6 +30,9 @@ class UpdateSource
         ]);
         $this->urls->assertAllowed($data['base_url']);
         if (blank($data['token'] ?? null)) {
+            if ($this->origin($source->base_url) !== $this->origin($data['base_url'])) {
+                throw ValidationException::withMessages(['token' => __('netkeep.integrations.token_required_on_origin_change')]);
+            }
             unset($data['token']);
         }
         $settings = $source->settings ?? [];
@@ -45,5 +49,14 @@ class UpdateSource
         $data['settings'] = $settings;
         $source->update($data);
         $this->audit->record('integration.inventory_updated', $source, ['type' => $source->type, 'base_url' => $source->base_url]);
+    }
+
+    /** @return array{string, string, int} */
+    private function origin(string $url): array
+    {
+        $parts = parse_url($url);
+        $scheme = strtolower($parts['scheme'] ?? '');
+
+        return [$scheme, strtolower($parts['host'] ?? ''), $parts['port'] ?? ($scheme === 'https' ? 443 : 80)];
     }
 }

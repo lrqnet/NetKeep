@@ -39,6 +39,11 @@ export function NavMain({ groups = [] }: { groups: NavGroup[] }) {
                                         <Link href={item.href} prefetch>
                                             {item.icon && <item.icon />}
                                             <span>{item.title}</span>
+                                            {item.count !== undefined && (
+                                                <span className="ml-auto rounded-full bg-primary px-2 text-xs font-medium text-primary-foreground group-data-[collapsible=icon]:hidden">
+                                                    {item.count}
+                                                </span>
+                                            )}
                                             {item.badge && (
                                                 <span
                                                     aria-label={t(

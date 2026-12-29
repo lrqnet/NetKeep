@@ -2,8 +2,10 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\ApprovalStatus;
 use App\Enums\SupportedLocale;
 use App\Enums\UserRole;
+use App\Models\ApiApprovalRequest;
 use App\Models\Organization;
 use App\Models\UpdateOperation;
 use App\Models\UpdateReleaseState;
@@ -63,6 +65,12 @@ class HandleInertiaRequests extends Middleware
                 'error' => fn () => $request->session()->get('error'),
             ],
             'netkeep' => [
+                ...($request->user()?->role->canManageSystem() ? [
+                    'pendingApprovals' => fn (): int => ApiApprovalRequest::query()
+                        ->where('status', ApprovalStatus::Pending)
+                        ->where('expires_at', '>', now())
+                        ->count(),
+                ] : []),
                 'version' => $version,
                 'source_url' => $sourceUrl,
                 'source_version_url' => "{$sourceUrl}/tree/{$sourceRef}",

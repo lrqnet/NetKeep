@@ -36,6 +36,7 @@ declare module '@inertiajs/core' {
                 version: string;
                 source_url: string;
                 source_version_url: string;
+                pendingApprovals?: number;
                 docs_url: string;
                 update: {
                     available: boolean;

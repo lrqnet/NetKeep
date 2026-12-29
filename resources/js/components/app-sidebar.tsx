@@ -4,6 +4,7 @@ import {
     BookOpen,
     Boxes,
     Cable,
+    ClipboardCheck,
     CloudCog,
     FileClock,
     Gauge,
@@ -50,6 +51,12 @@ export function AppSidebar() {
                               title: t('nav.notifications'),
                               href: '/notifications',
                               icon: BellRing,
+                          },
+                          {
+                              title: t('api.approvals'),
+                              href: '/approvals',
+                              icon: ClipboardCheck,
+                              count: netkeep.pendingApprovals,
                           },
                           {
                               title: t('nav.audit'),

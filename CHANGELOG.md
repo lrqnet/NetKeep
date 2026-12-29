@@ -3,7 +3,7 @@
 Todas as mudanças relevantes serão registradas aqui. O projeto segue
 [Semantic Versioning](https://semver.org/).
 
-## [Não publicado]
+## [1.3.0] - 2026-12-29
 
 ### API
 

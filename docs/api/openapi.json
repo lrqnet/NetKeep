@@ -40,6 +40,9 @@
     },
     {
       "name": "Collections"
+    },
+    {
+      "name": "Configurations"
     }
   ],
   "paths": {
@@ -632,6 +635,369 @@
         ],
         "x-netkeep-approval": true
       }
+    },
+    "/devices/{device}/configuration/versions": {
+      "get": {
+        "operationId": "listConfigurationVersions",
+        "summary": "List configuration versions with review state",
+        "tags": [
+          "Configurations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "configurations:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "configurations:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ]
+      }
+    },
+    "/devices/{device}/configuration": {
+      "get": {
+        "operationId": "getConfiguration",
+        "summary": "Read a configuration version (audited as an export)",
+        "tags": [
+          "Configurations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "configurations:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "configurations:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(HEAD|[a-f0-9]{7,40})$"
+            }
+          }
+        ]
+      }
+    },
+    "/devices/{device}/configuration/diff": {
+      "get": {
+        "operationId": "diffConfiguration",
+        "summary": "Unified diff between two versions",
+        "tags": [
+          "Configurations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "configurations:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "configurations:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(HEAD|[a-f0-9]{7,40})$"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(HEAD|[a-f0-9]{7,40})$"
+            }
+          }
+        ]
+      }
+    },
+    "/devices/{device}/configuration/windows": {
+      "get": {
+        "operationId": "listChangeWindows",
+        "summary": "List active change windows",
+        "tags": [
+          "Configurations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "configurations:read"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "configurations:read",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          }
+        ]
+      },
+      "post": {
+        "operationId": "scheduleChangeWindow",
+        "summary": "Schedule a change window",
+        "tags": [
+          "Configurations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "configurations:review"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "configurations:review",
+        "responses": {
+          "201": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeWindowInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/devices/{device}/configuration/windows/{window}": {
+      "delete": {
+        "operationId": "cancelChangeWindow",
+        "summary": "Cancel a change window",
+        "tags": [
+          "Configurations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "configurations:review"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "configurations:review",
+        "responses": {
+          "204": {
+            "description": "No content"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "name": "window",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/devices/{device}/configuration/acknowledgements": {
+      "post": {
+        "operationId": "acknowledgeConfigurationChange",
+        "summary": "Acknowledge a configuration change",
+        "tags": [
+          "Configurations"
+        ],
+        "security": [
+          {
+            "bearerToken": [
+              "configurations:review"
+            ]
+          }
+        ],
+        "x-netkeep-scope": "configurations:review",
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Device"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcknowledgementInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -822,6 +1188,49 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "ChangeWindowInput": {
+        "type": "object",
+        "required": [
+          "ticket",
+          "starts_at",
+          "ends_at"
+        ],
+        "properties": {
+          "ticket": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AcknowledgementInput": {
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "to": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{40}$"
+          },
+          "ticket": {
+            "type": "string",
+            "maxLength": 80
           }
         }
       }

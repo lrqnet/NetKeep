@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Configurations\ReadConfiguration;
 use App\Exceptions\GitRepositoryUnavailable;
 use App\Models\BackupRun;
 use App\Models\Device;
-use App\Services\AuditLogger;
 use App\Services\ConfigurationChanges;
 use App\Services\GitHistory;
 use Illuminate\Http\Request;
@@ -17,9 +17,9 @@ use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class ConfigurationController extends Controller
 {
-    public function show(Request $request, Device $device, GitHistory $history, ConfigurationChanges $changes): Response
+    public function show(Request $request, Device $device, GitHistory $history, ConfigurationChanges $changes, ReadConfiguration $configuration): Response
     {
-        $owner = $this->historyOwner($device);
+        $owner = $configuration->historyOwner($device);
         $unavailable = false;
         try {
             $versions = $history->versions($device);
@@ -55,35 +55,30 @@ class ConfigurationController extends Controller
         ]);
     }
 
-    public function download(Request $request, Device $device, GitHistory $history, AuditLogger $audit): HttpResponse
+    public function download(Request $request, Device $device, ReadConfiguration $configuration): HttpResponse
     {
-        $this->historyOwner($device);
-        $revision = (string) $request->query('revision', 'HEAD');
+        $revision = $request->query->has('revision') ? (string) $request->query('revision') : null;
         try {
-            if ($device->trashed() && ! $request->query->has('revision')) {
-                $revision = $history->versions($device)[0]['hash'] ?? 'HEAD';
-            }
-            $content = $history->content($device, $revision);
+            $export = $configuration->export($device, $revision);
         } catch (GitRepositoryUnavailable) {
             return $this->historyUnavailableResponse();
         }
-        $audit->record('configuration.exported', $device, ['revision' => $revision]);
         $filename = Str::slug($device->name) ?: $device->uuid;
 
-        return response($content, 200, [
+        return response($export['content'], 200, [
             'Content-Type' => 'text/plain; charset=UTF-8',
-            'Content-Disposition' => 'attachment; filename="'.$filename.'-'.$revision.'.cfg"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'-'.$export['revision'].'.cfg"',
             'Cache-Control' => 'no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
     }
 
-    public function diff(Request $request, Device $device, GitHistory $history): HttpResponse
+    public function diff(Request $request, Device $device, GitHistory $history, ReadConfiguration $configuration): HttpResponse
     {
-        $this->historyOwner($device);
+        $configuration->historyOwner($device);
         $validated = $request->validate([
-            'from' => ['required', 'regex:/^(HEAD|[a-f0-9]{7,40})$/'],
-            'to' => ['required', 'regex:/^(HEAD|[a-f0-9]{7,40})$/'],
+            'from' => ['required', ReadConfiguration::REVISION],
+            'to' => ['required', ReadConfiguration::REVISION],
         ]);
 
         try {
@@ -106,17 +101,5 @@ class ConfigurationController extends Controller
             'Cache-Control' => 'no-store',
             'X-Content-Type-Options' => 'nosniff',
         ]);
-    }
-
-    private function historyOwner(Device $device): ?Device
-    {
-        if (! $device->trashed()) {
-            return null;
-        }
-
-        $owner = $device->historyOwners()->first();
-        abort_unless($owner !== null, 404);
-
-        return $owner;
     }
 }

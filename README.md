@@ -249,7 +249,8 @@ soft-deleted.
 Follow the dedicated guides for
 [upgrades](docs/UPGRADE.md),
 [restoration](docs/RESTORE.md),
-[administration](docs/ADMINISTRATION.md), and
+[administration](docs/ADMINISTRATION.md),
+[MCP clients](docs/MCP.md), and
 [architecture](docs/ARCHITECTURE.md).
 
 ## Development

@@ -7,6 +7,7 @@ Todas as mudanças relevantes serão registradas aqui. O projeto segue
 
 ### API
 
+- Servidor MCP em `/mcp` e por stdio no serviço `app`. As ferramentas são geradas do OpenAPI e respeitam os escopos, a função e as aprovações do painel. A auditoria registra a origem `mcp`.
 - Nova API REST em `/api/v1`, descrita em OpenAPI 3.1 (`docs/api/openapi.json`). Cada pessoa cria tokens pessoais com prefixo `nk_`, escopos limitados à própria função, validade obrigatória de até 365 dias e redes de origem opcionais. Os tokens são revogados quando a senha, a função ou o status da conta mudam.
 - Erros seguem o RFC 9457, listas usam paginação por cursor, criações aceitam `Idempotency-Key` e alterações aceitam `If-Match`. A API não usa cookies nem CORS, limita requisições por token e registra a origem `api` na auditoria.
 - A API cobre equipamentos, coletas, configurações e revisões de mudança, sites, grupos, etiquetas, perfis de credenciais, modelos guiados, inventários, notificações, proteção de dados, usuários, auditoria, sistema, atualizações e a saúde da coleta. Segredos são somente de escrita.

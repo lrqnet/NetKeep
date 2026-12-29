@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\Api\AuthenticateApi;
 use App\Http\Middleware\Api\EnsureApiScope;
 use App\Http\Middleware\Api\IdempotentRequest;
 use App\Http\Middleware\Api\PrepareApiRequest;
@@ -62,6 +63,7 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $middleware->alias([
+            'api.authenticate' => AuthenticateApi::class,
             'api.idempotent' => IdempotentRequest::class,
             'api.prepare' => PrepareApiRequest::class,
             'api.scope' => EnsureApiScope::class,

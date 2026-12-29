@@ -16,6 +16,7 @@ COPY app app
 COPY bootstrap bootstrap
 COPY config config
 COPY database database
+COPY docs/api/openapi.json docs/api/openapi.json
 COPY lang lang
 COPY public public
 COPY resources resources

@@ -12,7 +12,7 @@ class PrepareApiRequest
 {
     public function handle(Request $request, Closure $next, string $origin = 'api'): Response
     {
-        $request->attributes->set('netkeep.origin', $origin);
+        $request->attributes->set('netkeep.origin', $request->attributes->get('netkeep.origin', $origin));
         $request->headers->set('Accept', 'application/json');
 
         if (! Organization::query()->whereNotNull('setup_completed_at')->exists()) {

@@ -6,12 +6,16 @@ use App\Models\Organization;
 use App\Support\Api\Problem;
 use Closure;
 use Illuminate\Http\Request;
+use Laravel\Passport\Passport;
 use Symfony\Component\HttpFoundation\Response;
 
 class PrepareApiRequest
 {
     public function handle(Request $request, Closure $next, string $origin = 'api'): Response
     {
+        if ($origin === 'mcp') {
+            $request->cookies->remove(Passport::cookie());
+        }
         $request->attributes->set('netkeep.origin', $request->attributes->get('netkeep.origin', $origin));
         $request->headers->set('Accept', 'application/json');
 

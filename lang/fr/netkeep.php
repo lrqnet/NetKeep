@@ -80,6 +80,7 @@ return [
         'automatic_updates_disabled' => 'Les mises à jour automatiques exigent une acceptation explicite du risque.',
     ],
     'integrations' => [
+        'token_required_on_origin_change' => 'Saisissez un nouveau jeton pour changer le protocole, l’hôte ou le port de l’URL.',
         'url_credentials' => 'L\'URL ne peut pas contenir d\'identifiants.',
         'inventory_created' => 'Source d\'inventaire créée.',
         'inventory_updated' => 'Source d\'inventaire mise à jour.',

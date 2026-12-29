@@ -80,6 +80,7 @@ return [
         'automatic_updates_disabled' => 'Atualizações automáticas exigem aceite explícito do risco.',
     ],
     'integrations' => [
+        'token_required_on_origin_change' => 'Informe um novo token ao alterar o protocolo, o host ou a porta da URL.',
         'url_credentials' => 'A URL não pode conter credenciais.',
         'inventory_created' => 'Fonte de inventário criada.',
         'inventory_updated' => 'Fonte de inventário atualizada.',

@@ -24,6 +24,7 @@ use App\Support\RuntimeEnvironment;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -77,6 +78,15 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->dontFlash(['config', 'replacement', 'api_key', 'bot_token', 'private_key', 'passphrase', 'secret']);
         $exceptions->render(fn (Throwable $exception, Request $request) => ProblemRenderer::render($exception, $request));
+        $exceptions->render(function (ThrottleRequestsException $exception, Request $request) {
+            if (! $request->header('X-Inertia') || ! $request->user() || ! $request->hasSession()) {
+                return null;
+            }
+
+            $seconds = max(1, (int) ($exception->getHeaders()['Retry-After'] ?? 60));
+
+            return back(fallback: '/')->with('error', __('netkeep.security.rate_limited', ['seconds' => $seconds]));
+        });
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

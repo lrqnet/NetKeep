@@ -78,6 +78,7 @@ return [
         'dangerous_feature_enabled' => 'Fonctionnalité dangereuse activée. Les garanties du mode sécurisé sont désormais conditionnelles.',
         'dangerous_feature_disabled' => 'Fonctionnalité dangereuse désactivée.',
         'automatic_updates_disabled' => 'Les mises à jour automatiques exigent une acceptation explicite du risque.',
+        'rate_limited' => 'Trop de tentatives. Réessayez dans :seconds secondes.',
     ],
     'integrations' => [
         'token_required_on_origin_change' => 'Saisissez un nouveau jeton pour changer le protocole, l’hôte ou le port de l’URL.',

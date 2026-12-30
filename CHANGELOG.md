@@ -3,6 +3,13 @@
 Todas as mudanças relevantes serão registradas aqui. O projeto segue
 [Semantic Versioning](https://semver.org/).
 
+## [Não publicado]
+
+### Correções
+
+- Cada rota do painel passa a ter o próprio limite de requisições por pessoa. Antes, todos os limites somavam no mesmo contador: depois de salvar uma credencial, um equipamento e um destino, o botão **Backup** e o envio da restauração respondiam 429 já na primeira tentativa.
+- Quando um limite é atingido no painel, a página atual mostra quantos segundos faltam, em vez da tela de erro 429. A API, o MCP e a entrada continuam respondendo 429.
+
 ## [1.3.0] - 2026-12-29
 
 ### API

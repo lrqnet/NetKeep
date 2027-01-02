@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\ThrottleRequestsPerRoute;
 use App\Models\ApiToken;
 use App\Models\OAuthClient;
 use App\Models\User;
@@ -21,6 +22,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Queue\Worker;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -44,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CanonicalUrlService::class);
+        $this->app->bind(ThrottleRequests::class, ThrottleRequestsPerRoute::class);
         Passport::ignoreRoutes();
     }
 

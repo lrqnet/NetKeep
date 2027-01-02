@@ -78,6 +78,7 @@ return [
         'dangerous_feature_enabled' => 'Dangerous feature enabled. Safe-mode guarantees are now conditional.',
         'dangerous_feature_disabled' => 'Dangerous feature disabled.',
         'automatic_updates_disabled' => 'Automatic updates require explicit risk acceptance.',
+        'rate_limited' => 'Too many attempts. Try again in :seconds seconds.',
     ],
     'integrations' => [
         'token_required_on_origin_change' => 'Enter a new token when changing the URL scheme, host or port.',

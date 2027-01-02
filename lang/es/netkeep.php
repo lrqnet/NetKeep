@@ -78,6 +78,7 @@ return [
         'dangerous_feature_enabled' => 'Función peligrosa habilitada. Las garantías del modo seguro ahora son condicionales.',
         'dangerous_feature_disabled' => 'Función peligrosa deshabilitada.',
         'automatic_updates_disabled' => 'Las actualizaciones automáticas requieren aceptación explícita del riesgo.',
+        'rate_limited' => 'Demasiados intentos. Inténtalo de nuevo en :seconds segundos.',
     ],
     'integrations' => [
         'token_required_on_origin_change' => 'Introduce un nuevo token al cambiar el protocolo, el host o el puerto de la URL.',

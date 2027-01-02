@@ -104,6 +104,7 @@ export default [
     },
     {
         ignores: [
+            'dist',
             'vendor',
             'node_modules',
             'public',

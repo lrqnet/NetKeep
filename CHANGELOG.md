@@ -3,6 +3,111 @@
 Todas as mudanças relevantes serão registradas aqui. O projeto segue
 [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- comando TypeScript `backups:poll` para reconciliar resultados do motor quando
+  não há evento HTTP, com leitura limitada e descarte de estados antigos.
+
+- comando TypeScript `backups:reconcile` para processar eventos de armazenamento,
+  registrar backups e concluir coletas atomicamente; alertas ficam em fila durável,
+  cujo consumidor ainda está em migração.
+
+- recepção autenticada de eventos Oxidized no NestJS, com limite de corpo,
+  idempotência e persistência transacional de falhas/retries; o processamento
+  de backups após `post_store` usa o novo comando de reconciliação.
+
+- consulta do histórico e eventos de coleta no NestJS com filtros, paginação,
+  controle dos detalhes técnicos por papel e preservação do contrato da interface.
+
+- aprovação de equipamentos no NestJS com validação de rede e drivers, chaves
+  SSH consultadas por IP, auditoria transacional e revogação por falha do coletor;
+- identificador por tentativa de aprovação para proteger contra falhas tardias
+  de sincronização, sem alterar aprovações existentes durante a migração.
+
+- revogação de aprovação no NestJS com confirmação de senha, auditoria
+  transacional e sincronização do coletor, preservando histórico e interface.
+
+- importação CSV no NestJS com upload limitado, validação por linha,
+  atualização por nome, preservação de credenciais e auditoria transacional;
+  equipamentos importados permanecem desativados até aprovação.
+
+- exportação CSV de equipamentos no NestJS com cabeçalhos localizados,
+  streaming, auditoria e neutralização de fórmulas em células.
+
+- exclusão de equipamentos no NestJS com preservação de histórico, auditoria
+  transacional e sincronização do coletor.
+
+- atualização de equipamentos no NestJS com preservação de segredos vazios,
+  invalidação transacional de aprovação e sincronização do coletor;
+- comando `devices:sync` para recuperação de sincronizações interrompidas.
+
+- cadastro de equipamentos no NestJS com validação, credenciais cifradas,
+  tags e auditoria atômicas; novos equipamentos permanecem desativados até aprovação.
+
+- listagem de equipamentos no NestJS com busca, paginação, relações e opções
+  da tela existente; catálogo de modelos nativos compartilhado em JSON;
+- carregamento da página de edição de equipamentos no NestJS, preservando
+  abas, campos e permissões sem enviar segredos ao navegador.
+
+- materialização interna de chaves SSH no NestJS com conversão em memória,
+  arquivos restritos e validação de compatibilidade OpenSSH; recarga do Oxidized
+  integrada às rotas de criação, edição e exclusão de credenciais, com bloqueio
+  compartilhado e comando de recuperação `credentials:sync`.
+
+- base do backend NestJS com testes de compatibilidade de credenciais,
+  autorização e protocolo Inertia; a substituição integral do backend está
+  em andamento e ainda não altera a instalação de produção.
+
+- migrações PostgreSQL em TypeScript com transação, lock, checksums, adoção do
+  histórico existente e testes de integração independentes de PHP.
+
+- login, logout, confirmação de senha e desafio 2FA no backend NestJS, com
+  sessões PostgreSQL, CSRF, rate limits e compatibilidade com hashes anteriores;
+- páginas iniciais e seleção de idioma usando os componentes React existentes,
+  incluindo isolamento da recuperação HTTP/IP opt-in.
+
+- cadastro inicial no NestJS com token local, criação concorrente protegida do
+  proprietário, política de senha e mensagens de validação nos três idiomas.
+
+- páginas de perfil e aparência no NestJS, com bloqueio de instalação incompleta,
+  edição restrita ao nome e flash compatível com a interface existente.
+
+- endpoint de troca de senha no NestJS, com confirmação da senha atual,
+  revogação das outras sessões, proteção de concorrência e auditoria sem segredos.
+
+- rotas de gestão de 2FA no NestJS com confirmação de senha, criptografia
+  compatível, TOTP, renovação de códigos e auditoria.
+
+- geração local do QR de 2FA no NestJS com confirmação de senha e respostas
+  sem cache, preservando formato e dimensões esperados pela interface.
+
+- página de segurança no NestJS, com confirmação de senha, metadados de passkeys
+  do usuário e limpeza de configuração de 2FA abandonada.
+
+- exclusão de passkeys no NestJS com confirmação de senha, autorização por
+  proprietário da credencial, HTTPS canônico e auditoria transacional.
+
+- camada de verificação WebAuthn em TypeScript com suporte a ES256/RS256 e ao
+  formato de credenciais existente.
+
+- desafios de passkeys persistidos no PostgreSQL, com vínculo à sessão/finalidade,
+  expiração e consumo atômico único.
+
+- URLs de fabricantes passam a comportar os 1.000 caracteres aceitos pela validação, com migração aditiva do esquema;
+- consulta de auditoria no NestJS com permissões, filtro por ação e paginação, preservando a interface;
+- dashboard no NestJS com contadores PostgreSQL, listas recentes e saúde do Oxidized, preservando a interface;
+- cadastro de passkeys no NestJS com confirmação de senha, desafios de uso único, validação WebAuthn e persistência com auditoria atômica;
+- login e confirmação por passkeys existentes no NestJS, com consumo definitivo
+  de desafios, contador/auditoria transacionais e contrato JSON compatível.
+
+### Changed
+
+- build do frontend com Vite diretamente, sem plugins de Laravel ou Wayfinder,
+  preservando os componentes React e separando o runtime React em um bundle;
+- atualização das dependências npm vulneráveis dentro das faixas compatíveis.
+
 ## [1.0.8] - 2026-07-26
 
 ### Added

@@ -1,5 +1,40 @@
 # Arquitetura e modelo de confiança
 
+## Substituição do backend
+
+A migração para TypeScript/NestJS preserva React, Inertia e PostgreSQL. A base
+em `server/` contém o processo HTTP, autorização por papel, criptografia
+compatível com as credenciais existentes e respostas de páginas Inertia.
+
+A camada PostgreSQL já dispõe de pool, transações e migrações TypeScript
+compatíveis com o histórico existente. O núcleo de autenticação por senha/2FA,
+sessões, cadastro inicial, páginas de conta e cadastro/login/confirmação/exclusão de passkeys já está no
+NestJS. Uma tabela adicional guarda desafios WebAuthn por hash de sessão e
+finalidade, com expiração e consumo atômico único. Login e confirmação por passkey
+atualizam contador, último uso e auditoria em transação, com bloqueio do usuário
+e da credencial. Falhas não restauram desafios consumidos.
+
+O dashboard também é atendido pelo NestJS, com consultas PostgreSQL e saúde
+somente leitura do Oxidized. Recuperação de senha possui rotas e transporte SMTP;
+a validação de entrega ponta a ponta ainda está pendente.
+
+O endpoint interno de eventos Oxidized já é atendido pelo NestJS, exigindo token,
+Host direto `app` e JSON de até 8 KiB. Recepção e efeitos de falha são atômicos e
+idempotentes; sessões e CSRF não participam desse endpoint autenticado por token.
+`post_store` fica persistido para o comando `backups:reconcile`, que verifica o
+Git e grava backup, sucesso e alertas pendentes na mesma transação. Eventos
+isolados não comprovam que o backup foi reconciliado. O comando ainda não possui
+agendamento permanente. `backups:poll` também consulta estados do motor e usa
+a mesma confirmação Git, ignorando resultados anteriores ao início da execução.
+Alertas usam JSON versão 1 na fila `netkeep.alerts` da
+tabela `jobs`, sem serialização PHP; seu consumidor TypeScript permanece pendente.
+
+A migração ainda não está concluída: setup,
+models de domínio, workers, scheduler, instalação e restauração ainda
+dependem do backend anterior.
+O diagrama abaixo descreve a instalação atualmente funcional. As instruções
+para validar a base TypeScript estão em [Desenvolvimento](DEVELOPMENT.md).
+
 ```text
 LAN administrativa / Internet
             |

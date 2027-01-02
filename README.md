@@ -36,6 +36,10 @@ history, notifications, and encrypted redundancy.
 > storage, restrict administrative access, and never post real configurations
 > or credentials in public issues.
 
+A migração do backend para TypeScript/NestJS está em andamento, preservando UI
+e UX. A instalação publicada ainda usa a stack abaixo. Consulte
+[desenvolvimento](docs/DEVELOPMENT.md) para validar o backend novo.
+
 ## Highlights
 
 - One-command deployment with Docker Compose and no required `.env` file.

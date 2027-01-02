@@ -68,6 +68,10 @@ jobs:
         run: npm run format:check
       - name: TypeScript
         run: npm run types:check
+      - name: Backend TypeScript
+        run: npm run types:server
+      - name: Backend tests
+        run: npm run test:server
       - name: Translation catalogs
         run: npm run translations:check
 
@@ -116,6 +120,36 @@ jobs:
         run: |
           php artisan migrate --force
           php artisan test --testsuite=Feature
+
+  backend-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18.4-bookworm@sha256:1961f96e6029a02c3812d7cb329a3b03a3ac2bb067058dec17b0f5596aca9296
+        env:
+          POSTGRES_DB: netkeep_backend_test
+          POSTGRES_USER: netkeep_test
+          POSTGRES_PASSWORD: fictional-backend-test-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U netkeep_test -d netkeep_backend_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      NETKEEP_TEST_DATABASE_URL: postgresql://netkeep_test:fictional-backend-test-password@127.0.0.1:5432/netkeep_backend_test
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: npm run test:server
 
   e2e:
     runs-on: ubuntu-latest
